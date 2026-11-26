@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FiCopy, FiAlertCircle } from "react-icons/fi";
+import { FiCopy, FiCheck, FiAlertCircle } from "react-icons/fi";
 
 const maskAccountNumber = (num) => {
   if (!num || num.length < 4) return num || "";
@@ -17,15 +17,42 @@ export default function WithdrawStep1({
 }) {
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  // Copy balance to clipboard and show brief feedback
+  const handleCopyBalance = async () => {
+    try {
+      await navigator.clipboard.writeText(availableBalance.toString());
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error("Failed to copy balance:", err);
+    }
+  };
+
+  // Format input with commas while allowing only valid numbers & one decimal
+  const handleAmountChange = (e) => {
+    const rawValue = e.target.value.replace(/,/g, "");
+
+    // Allow empty string or valid positive decimal numbers (up to 2 decimal places)
+    if (rawValue === "" || /^\d*\.?\d{0,2}$/.test(rawValue)) {
+      const parts = rawValue.split(".");
+      parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      setAmount(parts.join("."));
+      setError("");
+    }
+  };
 
   const handleNext = () => {
-    const numAmount = parseFloat(amount);
+    const numAmount = parseFloat(amount.replace(/,/g, ""));
 
-    if (!amount || numAmount <= 0) {
+    if (!amount || isNaN(numAmount) || numAmount <= 0) {
       setError("Please enter a valid amount");
       return;
     }
-    if (numAmount < 10) {
+
+    // Updated validation to match your ₦1,000 minimum text
+    if (numAmount < 1000) {
       setError("Minimum withdrawal: ₦1,000");
       return;
     }
@@ -34,6 +61,7 @@ export default function WithdrawStep1({
       setError("Insufficient balance");
       return;
     }
+
     setWithdrawalInfo({ ...withdrawalInfo, amount: numAmount });
     onNext();
   };
@@ -47,9 +75,14 @@ export default function WithdrawStep1({
       {/* Bank details missing warning */}
       {!hasBankDetails && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6 flex items-start gap-3">
-          <FiAlertCircle className="text-red-500 mt-0.5 flex-shrink-0" size={18} />
+          <FiAlertCircle
+            className="text-red-500 mt-0.5 flex-shrink-0"
+            size={18}
+          />
           <div className="flex-1">
-            <p className="text-sm font-medium text-red-800">Bank details not set up</p>
+            <p className="text-sm font-medium text-red-800">
+              Bank details not set up
+            </p>
             <p className="text-xs text-red-600 mt-1">
               Add your bank account details to continue with withdrawals.
             </p>
@@ -71,8 +104,17 @@ export default function WithdrawStep1({
           <span className="text-xl font-bold text-gray-900">
             ₦{availableBalance.toLocaleString()}
           </span>
-          <button className="text-gray-400 hover:text-gray-600">
-            <FiCopy size={16} />
+          <button
+            type="button"
+            onClick={handleCopyBalance}
+            title="Copy balance"
+            className="text-gray-400 hover:text-gray-600 transition-colors p-1 rounded"
+          >
+            {copied ? (
+              <FiCheck size={16} className="text-green-600" />
+            ) : (
+              <FiCopy size={16} />
+            )}
           </button>
         </div>
       </div>
@@ -87,15 +129,13 @@ export default function WithdrawStep1({
             ₦
           </span>
           <input
-            type="number"
+            type="text"
+            inputMode="decimal"
             value={amount}
-            onChange={(e) => {
-              setAmount(e.target.value);
-              setError("");
-            }}
-            placeholder=""
+            onChange={handleAmountChange}
+            placeholder="0.00"
             disabled={!hasBankDetails}
-            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8BC53F] focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#8BC53F] focus:border-transparent disabled:opacity-50 disabled:cursor-not-allowed"
           />
         </div>
         <p className="text-xs text-gray-500 mt-2">Minimum withdrawal: ₦1,000</p>
@@ -133,6 +173,7 @@ export default function WithdrawStep1({
 
       {/* Next Button */}
       <button
+        type="button"
         onClick={handleNext}
         disabled={!hasBankDetails}
         className="w-full px-6 py-3 bg-[#005823] text-white font-medium rounded-lg hover:bg-[#004019] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
@@ -142,4 +183,3 @@ export default function WithdrawStep1({
     </>
   );
 }
-
