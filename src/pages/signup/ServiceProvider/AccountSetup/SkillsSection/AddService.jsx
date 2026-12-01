@@ -11,14 +11,13 @@ import {
   Check,
 } from "lucide-react";
 import Modal from "../../components/Modal";
-import { useAuthStore } from "../../../../../stores/auth.store";
 import { getServiceCategories } from "../../../../../api/categories";
 import Button from "../../components/Button";
 
 const LOCATION_OPTIONS = [
-  { key: "walk_in", label: "Studio, Office or Shop", Icon: Store },
-  { key: "customer_address", label: "Customer's address", Icon: MapPin },
-  { key: "provider_address", label: "Provider's address", Icon: House },
+  { key: "walk_in", label: "Walk in Salon", Icon: Store },
+  { key: "customer_address", label: "Customer Address", Icon: MapPin },
+  { key: "provider_address", label: "My Home Address", Icon: House },
 ];
 
 const DURATION_OPTIONS = [
@@ -39,23 +38,44 @@ const createEmptyService = () => ({
   },
 });
 
-const toNumberOrEmpty = (value) =>
-  value === "" || value === null || value === undefined ? "" : Number(value);
+const formatCurrencyInput = (value) => {
+  if (value === "" || value === null || value === undefined) return "";
+  const raw = String(value).replace(/,/g, "");
+  if (raw === "") return "";
+  const parts = raw.split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return parts.join(".");
+};
+
+const parseCurrencyNumber = (value) => {
+  if (value === "" || value === null || value === undefined) return NaN;
+  return Number(String(value).replace(/,/g, ""));
+};
 
 const normalizeService = (service) => ({
   serviceName: service?.serviceName || service?.name || "",
   duration: service?.duration || "",
   pricingModel: {
-    walk_in: toNumberOrEmpty(
+    walk_in: formatCurrencyInput(
       service?.pricingModel?.walk_in ?? service?.price,
     ),
-    provider_address: toNumberOrEmpty(service?.pricingModel?.provider_address),
-    customer_address: toNumberOrEmpty(service?.pricingModel?.customer_address),
+    provider_address: formatCurrencyInput(
+      service?.pricingModel?.provider_address,
+    ),
+    customer_address: formatCurrencyInput(
+      service?.pricingModel?.customer_address,
+    ),
   },
 });
 
-export default function AddService({ isOpen, onClose, onSave, editingService, workCategory }) {
-  const user = useAuthStore((state) => state.user);
+export default function AddService({
+  isOpen,
+  onClose,
+  onSave,
+  editingService,
+  workCategory,
+  existingServices = [],
+}) {
   const [service, setService] = useState(createEmptyService);
   const [visibleLocations, setVisibleLocations] = useState([
     "walk_in",
@@ -67,20 +87,15 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
   const [showAllServices, setShowAllServices] = useState(false);
 
   useEffect(() => {
-    const raw = workCategory || user?.data?.job?.[0]?.service || "";
+    const raw = workCategory || "";
     const slug =
       raw === "beauty_personal_care"
         ? "beauty-personal-care"
         : raw === "home_repair"
           ? "home-repair"
           : raw;
-    if (slug) setSelectedCategory(slug);
-  }, [workCategory, user]);
-
-  useEffect(() => {
-    if (categories.length === 0 || selectedCategory) return;
-    setSelectedCategory(categories[0]?.slug || "");
-  }, [categories, selectedCategory]);
+    setSelectedCategory(slug);
+  }, [workCategory]);
 
   useEffect(() => {
     let active = true;
@@ -110,11 +125,29 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
         : ["walk_in", "customer_address"],
     );
     setValidationError("");
+    setShowAllServices(false);
   }, [isOpen, editingService]);
 
   const availableLocations = useMemo(
     () => LOCATION_OPTIONS.filter(({ key }) => !visibleLocations.includes(key)),
     [visibleLocations],
+  );
+  const existingServiceNames = new Set(
+    existingServices.map((item) =>
+      String(item?.serviceName || item?.name || "")
+        .trim()
+        .toLowerCase(),
+    ),
+  );
+  const categoryServices =
+    categories.find((category) => category.slug === selectedCategory)
+      ?.services || [];
+  const availableCategoryServices = categoryServices.filter(
+    (item) =>
+      item.name &&
+      (!existingServiceNames.has(item.name.trim().toLowerCase()) ||
+        item.name.trim().toLowerCase() ===
+          String(editingService?.serviceName || "").trim().toLowerCase()),
   );
 
   const updateService = (field, value) => {
@@ -123,27 +156,35 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
   };
 
   const handlePriceChange = (location, value) => {
-    setService((previous) => ({
-      ...previous,
-      pricingModel: {
-        ...previous.pricingModel,
-        [location]: value,
-      },
-    }));
-    setValidationError("");
+    const rawValue = value.replace(/,/g, "");
+
+    if (rawValue === "" || /^\d*\.?\d{0,2}$/.test(rawValue)) {
+      const formattedValue = formatCurrencyInput(rawValue);
+      setService((previous) => ({
+        ...previous,
+        pricingModel: {
+          ...previous.pricingModel,
+          [location]: formattedValue,
+        },
+      }));
+      setValidationError("");
+    }
   };
 
   const removeLocation = (location) => {
     if (visibleLocations.length === 1) return;
-    setVisibleLocations((previous) => previous.filter((key) => key !== location));
+    setVisibleLocations((previous) =>
+      previous.filter((key) => key !== location),
+    );
     handlePriceChange(location, "");
   };
 
   const handleSave = async (event) => {
     event.preventDefault();
     const hasPrice = visibleLocations.some((location) => {
-      const value = service.pricingModel[location];
-      return value !== "" && !Number.isNaN(Number(value)) && Number(value) >= 0;
+      const raw = service.pricingModel[location];
+      const numericValue = parseCurrencyNumber(raw);
+      return raw !== "" && !Number.isNaN(numericValue) && numericValue >= 0;
     });
 
     if (!service.serviceName.trim() || !service.duration || !hasPrice) {
@@ -160,7 +201,7 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
         visibleLocations
           .map((location) => [location, service.pricingModel[location]])
           .filter(([, price]) => price !== "")
-          .map(([location, price]) => [location, Number(price)]),
+          .map(([location, price]) => [location, parseCurrencyNumber(price)]),
       ),
     });
     if (saveSucceeded !== false) onClose();
@@ -176,7 +217,9 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
       contentClassName="text-gray-700"
     >
       <div className="flex items-center justify-between border-b border-gray-100 pb-4">
-        <h2 className="text-xl font-semibold text-[#231F20]">Service Details</h2>
+        <h2 className="text-xl font-semibold text-[#231F20]">
+          {editingService ? "Edit Service" : "Add New Service"}
+        </h2>
         <button
           type="button"
           onClick={onClose}
@@ -191,12 +234,14 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
         {selectedCategory ? (
           <div>
             <label className="mb-2 block text-sm font-medium text-[#231F20]">
-              Services under {categories.find((c) => c.slug === selectedCategory)?.name || selectedCategory}
+              Services under{" "}
+              {categories.find((c) => c.slug === selectedCategory)?.name ||
+                selectedCategory}
             </label>
             <div className="flex flex-wrap gap-2">
               {(showAllServices
-                ? categories.find((c) => c.slug === selectedCategory)?.services || []
-                : (categories.find((c) => c.slug === selectedCategory)?.services || []).slice(0, 4)
+                ? availableCategoryServices
+                : availableCategoryServices.slice(0, 4)
               ).map((svc) => {
                 const isSelected = service.serviceName === svc.name;
                 return (
@@ -216,8 +261,7 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
                 );
               })}
             </div>
-            {(categories.find((c) => c.slug === selectedCategory)?.services || [])
-              .length > 4 && !showAllServices ? (
+            {availableCategoryServices.length > 4 && !showAllServices ? (
               <button
                 type="button"
                 onClick={() => setShowAllServices(true)}
@@ -228,7 +272,6 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
             ) : null}
           </div>
         ) : null}
-
 
         <div>
           <label
@@ -241,7 +284,9 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
             id="serviceName"
             name="serviceName"
             value={service.serviceName}
-            onChange={(event) => updateService("serviceName", event.target.value)}
+            onChange={(event) =>
+              updateService("serviceName", event.target.value)
+            }
             placeholder="e.g. Hair Cut"
             className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-[#388659] focus:ring-2 focus:ring-[#388659]/15"
           />
@@ -262,7 +307,9 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
             <select
               id="serviceDuration"
               value={service.duration}
-              onChange={(event) => updateService("duration", event.target.value)}
+              onChange={(event) =>
+                updateService("duration", event.target.value)
+              }
               className="w-full appearance-none rounded-lg border border-gray-300 bg-white py-3 pl-12 pr-10 text-sm text-gray-700 outline-none transition focus:border-[#388659] focus:ring-2 focus:ring-[#388659]/15"
             >
               <option value="">Select duration</option>
@@ -284,7 +331,8 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
             Service Location &amp; Prices
           </h3>
           <p className="mt-1 text-sm text-gray-500">
-            Select where you offer this service and set a price for each location.
+            Select where you offer this service and set a price for each
+            location.
           </p>
         </div>
 
@@ -308,9 +356,8 @@ export default function AddService({ isOpen, onClose, onSave, editingService, wo
                     NGN
                   </span>
                   <input
-                    type="number"
-                    min="0"
-                    step="1"
+                    type="text"
+                    inputMode="decimal"
                     value={service.pricingModel[location]}
                     onChange={(event) =>
                       handlePriceChange(location, event.target.value)

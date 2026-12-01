@@ -95,6 +95,8 @@ const normaliseMessage = (msg, fallback = "An unexpected error occurred.") => {
  * Checks the KYC level for a provider and returns a status string.
  * Does NOT perform a second login — token is already stored by the time this runs.
  */
+
+const PROVIDER_ONBOARDING_COMPLETE_LEVEL = 3;
 const getProviderKycStatus = async (email) => {
   try {
     const { data } = await axios.post(
@@ -119,6 +121,13 @@ const getProviderKycStatus = async (email) => {
     }
 
     const level = data?.kycLevel ?? data?.data?.kycLevel ?? data?.level;
+    if (
+      level !== undefined &&
+      level !== null &&
+      Number(level) >= PROVIDER_ONBOARDING_COMPLETE_LEVEL
+    ) {
+      return "done";
+    }
     if (level !== undefined && level !== null) {
       // The level is kept only to resume an incomplete onboarding form; it
       // never determines whether the provider is considered complete.

@@ -10,15 +10,11 @@ import {
   Trash2,
 } from "lucide-react";
 import AddService from "../../pages/signup/ServiceProvider/AccountSetup/SkillsSection/AddService";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   updateProviderServiceDetails,
   updateProviderWorkVisuals,
 } from "../../api/provider";
-import {
-  jobTitles,
-  allServices,
-} from "../../pages/signup/ServiceProvider/AccountSetup/SkillsSection/jobData";
 import api from "../../api/axios";
 import { getServiceCategories } from "../../api/categories";
 import toast from "react-hot-toast";
@@ -31,19 +27,19 @@ const SERVICE_LOCATIONS = [
   {
     key: "walk_in",
     value: "Walk in Salon",
-    label: "Studio, Office or Shop",
+    label: "Walk in Salon",
     Icon: Store,
   },
   {
     key: "provider_address",
     value: "My home address",
-    label: "My home address",
+    label: "My Home Address",
     Icon: House,
   },
   {
     key: "customer_address",
     value: "customer_address",
-    label: "Customer's address",
+    label: "Customer Address",
     Icon: MapPin,
   },
 ];
@@ -335,8 +331,8 @@ export default function ProviderServiceProfileTab({
   const [isSavingJob, setIsSavingJob] = useState(false);
   const [jobInfoDirty, setJobInfoDirty] = useState(false);
   const [categories, setCategories] = useState([]);
-  const [selectedCategory, setSelectedCategory] = useState(jobInfo.workCategory || "");
-  const [showAllServices, setShowAllServices] = useState(false);
+  const [categoryError, setCategoryError] = useState("");
+  const workCategoryRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -344,23 +340,18 @@ export default function ProviderServiceProfileTab({
       .then((data) => {
         if (active) setCategories(Array.isArray(data) ? data : []);
       })
-      .catch(() => {
-        if (active) setCategories([]);
+      .catch((error) => {
+        if (active) {
+          setCategories([]);
+          toast.error(
+            error?.response?.data?.message || "Unable to load work categories.",
+          );
+        }
       });
     return () => {
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    setSelectedCategory(jobInfo.workCategory || "");
-  }, [jobInfo.workCategory]);
-
-  const handleJobInfoChange = (e) => {
-    const { name, value } = e.target;
-    setJobInfo((prev) => ({ ...prev, [name]: value }));
-    setJobInfoDirty(true);
-  };
 
   const handleSaveJobInfo = async () => {
     setIsSavingJob(true);
@@ -411,6 +402,35 @@ export default function ProviderServiceProfileTab({
     }
   };
 
+  const handleOpenAddService = () => {
+    setCategoryError("");
+    if (!jobInfo.workCategory) {
+      setCategoryError("Select a Work Category before adding services.");
+      workCategoryRef.current?.focus();
+      return;
+    }
+
+    const categoryServices =
+      categories.find((category) => category.slug === jobInfo.workCategory)
+        ?.services || [];
+    const existingServiceNames = new Set(
+      services.map((service) => service.serviceName.trim().toLowerCase()),
+    );
+    const hasUnaddedServices = categoryServices.some(
+      (service) =>
+        service.name &&
+        !existingServiceNames.has(service.name.trim().toLowerCase()),
+    );
+
+    if (categoryServices.length > 0 && !hasUnaddedServices) {
+      toast.error("You've already added every service in your category.");
+      return;
+    }
+
+    setEditingService(null);
+    setAddService(true);
+  };
+
   return (
     <div className="mb-12">
       <div className="space-y-6">
@@ -426,10 +446,13 @@ export default function ProviderServiceProfileTab({
             </div>
           ) : null}
           <select
+            ref={workCategoryRef}
+            id="provider-work-category"
             name="workCategory"
             value={jobInfo.workCategory}
             onChange={(e) => {
               const value = e.target.value;
+              setCategoryError("");
               setJobInfo((prev) => ({
                 ...prev,
                 workCategory: value,
@@ -439,6 +462,7 @@ export default function ProviderServiceProfileTab({
             }}
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8BC53F] focus:border-transparent bg-gray-50"
           >
+            <option value="">Select a work category</option>
             {[
               ...categories,
               ...(categories.some((c) => c.slug === "transport")
@@ -450,27 +474,12 @@ export default function ProviderServiceProfileTab({
               </option>
             ))}
           </select>
+          {categoryError && (
+            <p role="alert" className="mt-2 text-sm text-red-600">
+              {categoryError}
+            </p>
+          )}
         </div>
-
-        {/* <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Sub-Category
-          </label>
-          <select
-            name="subCategory"
-            value={jobInfo.subCategory}
-            onChange={handleJobInfoChange}
-            disabled={!jobInfo.workCategory}
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8BC53F] focus:border-transparent bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <option value="">Select Sub-Category</option>
-            {(allServices[jobInfo.workCategory] || []).map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div> */}
         {/* <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Tagline/Headline
@@ -521,7 +530,7 @@ export default function ProviderServiceProfileTab({
               </div>
               <button
                 type="button"
-                onClick={() => setAddService(true)}
+                onClick={handleOpenAddService}
                 className="inline-flex items-center justify-center gap-2 px-2 py-1.5 bg-[#005823] text-white font-medium rounded-lg hover:bg-[#004019] transition-colors"
               >
                 <Plus size={17} />
@@ -967,6 +976,8 @@ export default function ProviderServiceProfileTab({
 
         <AddService
           isOpen={addService}
+          workCategory={jobInfo.workCategory}
+          existingServices={services}
           onClose={() => {
             setAddService(false);
             setEditingService(null);
