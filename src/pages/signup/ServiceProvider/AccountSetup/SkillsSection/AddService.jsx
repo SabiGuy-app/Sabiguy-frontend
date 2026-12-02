@@ -15,7 +15,7 @@ import { getServiceCategories } from "../../../../../api/categories";
 import Button from "../../components/Button";
 
 const LOCATION_OPTIONS = [
-  { key: "walk_in", label: "Walk in Salon", Icon: Store },
+  { key: "walk_in", label: "Studio, Office or Shop", Icon: Store },
   { key: "customer_address", label: "Customer Address", Icon: MapPin },
   { key: "provider_address", label: "My Home Address", Icon: House },
 ];
@@ -147,7 +147,9 @@ export default function AddService({
       item.name &&
       (!existingServiceNames.has(item.name.trim().toLowerCase()) ||
         item.name.trim().toLowerCase() ===
-          String(editingService?.serviceName || "").trim().toLowerCase()),
+          String(editingService?.serviceName || "")
+            .trim()
+            .toLowerCase()),
   );
 
   const updateService = (field, value) => {
