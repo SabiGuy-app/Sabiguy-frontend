@@ -27,7 +27,7 @@ const SERVICE_LOCATIONS = [
   {
     key: "walk_in",
     value: "Walk in Salon",
-    label: "Walk in Salon",
+    label: "Studio, Office or Shop",
     Icon: Store,
   },
   {
@@ -469,7 +469,10 @@ export default function ProviderServiceProfileTab({
                 ? []
                 : [{ slug: "transport", name: "Transport & Logistics" }]),
             ].map((option) => (
-              <option key={option.slug || option.value} value={option.slug || option.value}>
+              <option
+                key={option.slug || option.value}
+                value={option.slug || option.value}
+              >
                 {option.name || option.label}
               </option>
             ))}
@@ -515,29 +518,29 @@ export default function ProviderServiceProfileTab({
           </button>
         )}
 
-
         <section className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
-            <div className=" border-gray-200 pt-6">
-              <div className="mb-4">
-               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <h2 className="font-semibold text-lg text-gray-900">
-                  Services you provide
-                </h2>
-                <p className="text-sm text-gray-500 mt-1">
-                  Keep your service list and customer-facing prices up to date.
-                </p>
+          <div className=" border-gray-200 pt-6">
+            <div className="mb-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h2 className="font-semibold text-lg text-gray-900">
+                    Services you provide
+                  </h2>
+                  <p className="text-sm text-gray-500 mt-1">
+                    Keep your service list and customer-facing prices up to
+                    date.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenAddService}
+                  className="inline-flex items-center justify-center gap-2 px-2 py-1.5 bg-[#005823] text-white font-medium rounded-lg hover:bg-[#004019] transition-colors"
+                >
+                  <Plus size={17} />
+                  Add service
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={handleOpenAddService}
-                className="inline-flex items-center justify-center gap-2 px-2 py-1.5 bg-[#005823] text-white font-medium rounded-lg hover:bg-[#004019] transition-colors"
-              >
-                <Plus size={17} />
-                Add service
-              </button>
-            </div>
-            
+
               {services.length > 0 ? (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {services.map((service, index) => (
