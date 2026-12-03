@@ -43,19 +43,25 @@ import NotificationTest from "../../../services/testNotify";
 
 // Every service from /categories, each linking to its category page.
 // The category page then asks the backend which providers actually offer it.
-const buildSearchableTasks = (exploreCategories) => Array.from(
-  new Map(
-    exploreCategories
-      .flatMap((category) =>
-        (category.id === "transport" ? category.tasks : category.serviceNames)
-          .map((task) => ({ category, task })),
-      )
-      .map(({ category, task }) => {
-        const destination = getCategoryDestination(category, task);
-        return [destination, { label: task, category: category.title, destination }];
-      }),
-  ).values(),
-);
+const buildSearchableTasks = (exploreCategories) =>
+  Array.from(
+    new Map(
+      exploreCategories
+        .flatMap((category) =>
+          (category.id === "transport"
+            ? category.tasks
+            : category.serviceNames
+          ).map((task) => ({ category, task })),
+        )
+        .map(({ category, task }) => {
+          const destination = getCategoryDestination(category, task);
+          return [
+            destination,
+            { label: task, category: category.title, destination },
+          ];
+        }),
+    ).values(),
+  );
 
 const COLLAPSED_SUGGESTION_COUNT = 4;
 const CATEGORY_ICONS = {
@@ -86,8 +92,12 @@ export default function DashboardHome() {
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
   const { exploreCategories } = useExploreCategories();
-  const searchableTasks = useMemo(() => buildSearchableTasks(exploreCategories), [exploreCategories]);
-  const findCategory = (id) => exploreCategories.find((category) => category.id === id);
+  const searchableTasks = useMemo(
+    () => buildSearchableTasks(exploreCategories),
+    [exploreCategories],
+  );
+  const findCategory = (id) =>
+    exploreCategories.find((category) => category.id === id);
 
   const query = searchTerm.trim().toLowerCase();
   const matchingTasks = query
@@ -134,7 +144,10 @@ export default function DashboardHome() {
       description: "Reliable welding for repairs and fabrication",
       image: new3,
       // bgColor: "#72280080",
-      destination: getCategoryDestination(findCategory("home-repair"), "Welder"),
+      destination: getCategoryDestination(
+        findCategory("home-repair"),
+        "Welder",
+      ),
     },
     {
       title: "Household Support",
@@ -162,7 +175,10 @@ export default function DashboardHome() {
       description: "Fast help for breakdowns and emergencies",
       image: new7,
       bgColor: "#BF4A0B4D",
-      destination: getCategoryDestination(findCategory("home-repair"), "Plumber"),
+      destination: getCategoryDestination(
+        findCategory("home-repair"),
+        "Plumber",
+      ),
     },
     {
       title: "Digital Design",
@@ -216,15 +232,19 @@ export default function DashboardHome() {
       <div className="flex flex-col md:flex-row md:items-center md:justify-between">
         <div>
           <h2 className="text-lg font-semibold mb-3">
-            {" "}
             Welcome Back, {user?.data?.fullName?.split(" ")[0]} 👋
           </h2>
         </div>
       </div>
 
       {searchTerm.trim() && (
-        <section aria-label="Service search results" className="mb-6 mt-4 max-w-2xl">
-          <h3 className="mb-2 text-sm font-semibold text-[#231F20]">Services</h3>
+        <section
+          aria-label="Service search results"
+          className="mb-6 mt-4 max-w-2xl"
+        >
+          <h3 className="mb-2 text-sm font-semibold text-[#231F20]">
+            Services
+          </h3>
           {matchingTasks.length ? (
             <ul className="divide-y divide-gray-200 border-y border-gray-200">
               {(showAllSuggestions
@@ -235,17 +255,34 @@ export default function DashboardHome() {
                   <button
                     type="button"
                     onClick={() =>
-                      navigate(`/dashboard/search?q=${encodeURIComponent(task.label)}`)
+                      navigate(
+                        `/dashboard/search?q=${encodeURIComponent(task.label)}`,
+                      )
                     }
                     className="flex w-full items-center justify-between gap-4 py-3 text-left hover:text-[#005823] focus-visible:outline-2 focus-visible:outline-[#005823]"
                   >
-                    <span className="min-w-0"><span className="block text-sm font-medium">{task.label}</span><span className="block text-xs text-gray-500">{task.category}</span></span>
-                    <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">
+                        {task.label}
+                      </span>
+                      <span className="block text-xs text-gray-500">
+                        {task.category}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      size={17}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
                   </button>
                 </li>
               ))}
             </ul>
-          ) : <p className="py-3 text-sm text-gray-500">No matching service found.</p>}
+          ) : (
+            <p className="py-3 text-sm text-gray-500">
+              No matching service found.
+            </p>
+          )}
           {matchingTasks.length > COLLAPSED_SUGGESTION_COUNT && (
             <button
               type="button"
@@ -263,7 +300,11 @@ export default function DashboardHome() {
             onClick={submitSearch}
             className="mt-4 flex w-full items-center gap-3 rounded-md border border-gray-200 bg-white px-3 py-3 text-left text-sm hover:border-[#005823] hover:text-[#005823] focus-visible:outline-2 focus-visible:outline-[#005823]"
           >
-            <Search size={17} className="shrink-0 text-[#005823]" aria-hidden="true" />
+            <Search
+              size={17}
+              className="shrink-0 text-[#005823]"
+              aria-hidden="true"
+            />
             <span className="min-w-0 flex-1 truncate">
               Search providers, businesses or products for “{searchTerm.trim()}”
             </span>
@@ -342,7 +383,9 @@ export default function DashboardHome() {
                 <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[#F1F4F2] text-[#16804A] transition-colors group-hover:bg-[#E4F2E9] sm:h-24 sm:w-24">
                   <Grid2X2 size={40} strokeWidth={1.8} aria-hidden="true" />
                 </span>
-                <span className="text-sm font-semibold leading-snug text-[#231F20] sm:text-base">More</span>
+                <span className="text-sm font-semibold leading-snug text-[#231F20] sm:text-base">
+                  More
+                </span>
               </button>
             }
           </div>
@@ -364,7 +407,10 @@ export default function DashboardHome() {
               <div className="mb-5 flex items-start justify-between gap-4">
                 <div>
                   <p className="text-sm text-gray-500">Featured services</p>
-                  <h3 id="featured-services-title" className="mt-1 text-xl font-semibold text-[#231F20]">
+                  <h3
+                    id="featured-services-title"
+                    className="mt-1 text-xl font-semibold text-[#231F20]"
+                  >
                     {activeCategory.title}
                   </h3>
                 </div>
@@ -389,12 +435,18 @@ export default function DashboardHome() {
                     type="button"
                     onClick={() => {
                       setActiveCategory(null);
-                      navigate(`/dashboard/search?q=${encodeURIComponent(service)}`);
+                      navigate(
+                        `/dashboard/search?q=${encodeURIComponent(service)}`,
+                      );
                     }}
                     className="flex w-full items-center justify-between gap-4 py-3 text-left text-sm font-medium text-[#231F20] hover:text-[#005823] focus-visible:outline-2 focus-visible:outline-[#005823]"
                   >
                     {service}
-                    <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
+                    <ArrowRight
+                      size={17}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
                   </button>
                 ))}
               </div>
