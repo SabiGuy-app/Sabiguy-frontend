@@ -67,6 +67,8 @@ export default function ProviderDashboard() {
   const [profileStatusLoaded, setProfileStatusLoaded] = useState(false);
   const [profileStatusError, setProfileStatusError] = useState("");
   const [showIdentityModal, setShowIdentityModal] = useState(false);
+  const [identityVerifiedThisSession, setIdentityVerifiedThisSession] =
+    useState(false);
   const invitedBy = user?.data?.invitedBy ?? user?.invitedBy;
   const staffId = user?.data?.staffId ?? user?.staffId;
   const status = user?.data?.status ?? user?.status;
@@ -313,7 +315,7 @@ export default function ProviderDashboard() {
   const ninVerified = user?.data?.ninVerified ?? user?.ninVerified;
   const providerServices = user?.data?.service || user?.data?.services || [];
   const setupCards = [
-    ...(ninVerified === false
+    ...(ninVerified === false && !identityVerifiedThisSession
       ? [
           {
             title: "Verify your identity",
@@ -366,6 +368,9 @@ export default function ProviderDashboard() {
       {showIdentityModal && (
         <VerifyIdentityModal
           onClose={() => setShowIdentityModal(false)}
+          onNinVerified={(verified) =>
+            setIdentityVerifiedThisSession(verified)
+          }
           onComplete={() => setShowIdentityModal(false)}
         />
       )}
