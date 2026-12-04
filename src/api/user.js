@@ -31,6 +31,11 @@ export const verifyUserNin = async (nin, config = {}) => {
   return data;
 };
 
+export const reverifyUserNin = async (nin, config = {}) => {
+  const { data } = await api.post("/kyc/nin/reverify", { nin }, config);
+  return data;
+};
+
 export const updateUserProfile = async (profileData) => {
   const { data } = await api.put("/users/profile", profileData);
   return data;
