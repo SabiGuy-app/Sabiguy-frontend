@@ -104,15 +104,15 @@ export function useWebRTCCall(socket) {
       remoteAudioRef.current.muted = false;
 
       pc.oniceconnectionstatechange = () => {
-        console.log("ICE state:", pc.iceConnectionState);
+        // console.log("ICE state:", pc.iceConnectionState);
       };
 
       pc.onicegatheringstatechange = () => {
-        console.log("ICE gathering:", pc.iceGatheringState);
+        // console.log("ICE gathering:", pc.iceGatheringState);
       };
 
       pc.onconnectionstatechange = () => {
-        console.log("Connection state:", pc.connectionState);
+        // console.log("Connection state:", pc.connectionState);
       };
 
       pc.onicecandidate = (event) => {

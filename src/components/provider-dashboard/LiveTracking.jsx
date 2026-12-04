@@ -33,12 +33,12 @@ export default function LiveTrackPage () {
   };
 
   const handleMessage = () => {
-    console.log("Open message modal");
+    // console.log("Open message modal");
     // TODO: Implement message functionality
   };
 
   const handleCall = () => {
-    console.log("Initiate call");
+    // console.log("Initiate call");
     // TODO: Implement call functionality
   };
 
@@ -47,7 +47,6 @@ export default function LiveTrackPage () {
   };
 
   const confirmCancel = async () => {
-    console.log("Cancelling booking...");
     // TODO: Call API to cancel booking
     // await axios.post(`${API_URL}/bookings/${bookingId}/cancel`);
     setShowCancelModal(false);

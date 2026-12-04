@@ -213,7 +213,7 @@ export default function BusinessSettingsTab({
       setPayout(bankDraft);
       setPayoutOpen(false);
 
-      console.log("Business bank information updated:", result);
+      // console.log("Business bank information updated:", result);
     } catch (saveError) {
       console.error("Failed to update business bank information:", saveError);
 

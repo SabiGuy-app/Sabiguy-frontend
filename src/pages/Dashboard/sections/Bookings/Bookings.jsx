@@ -285,7 +285,7 @@ export default function Bookings() {
         return;
       }
 
-      console.log("Submitting booking with values:", values);
+      // console.log("Submitting booking with values:", values);
       setSuccessMessage("");
       setErrorMessage("");
 

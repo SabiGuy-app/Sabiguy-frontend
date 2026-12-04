@@ -19,8 +19,8 @@ export default function DynamicServicePage() {
 
   // Filter providers for this specific service
   const filteredProviders = useMemo(() => {
-    console.log("Providers:", providers);
-    console.log("Service Name:", serviceName);
+    // console.log("Providers:", providers);
+    // console.log("Service Name:", serviceName);
 
     if (!providers || providers.length === 0 || !serviceName) {
       return [];
@@ -30,18 +30,18 @@ export default function DynamicServicePage() {
       const firstJob = provider.job?.[0];
       const matches =
         firstJob?.service?.toLowerCase() === serviceName.toLowerCase();
-      console.log(
-        "Provider:",
-        provider.name,
-        "Job:",
-        firstJob?.service,
-        "Matches:",
-        matches,
-      );
+      // console.log(
+      //   "Provider:",
+      //   provider.name,
+      //   "Job:",
+      //   firstJob?.service,
+      //   "Matches:",
+      //   matches,
+      // );
       return matches;
     });
 
-    console.log("Filtered Providers:", filtered);
+    // console.log("Filtered Providers:", filtered);
     return filtered;
   }, [providers, serviceName]);
 

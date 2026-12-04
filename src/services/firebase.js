@@ -10,7 +10,7 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
 
-console.log("🔥 Initializing Firebase...");
+// console.log("🔥 Initializing Firebase...");
 
 export const app = initializeApp(firebaseConfig);
 
@@ -18,7 +18,7 @@ let messaging = null;
 
 try {
   messaging = getMessaging(app);
-  console.log("✅ Firebase messaging initialized");
+  // console.log("✅ Firebase messaging initialized");
 } catch (error) {
   console.error("❌ Firebase messaging initialization failed:", error);
   console.error("   This might be expected in non-secure contexts");

@@ -83,10 +83,6 @@ async function processImage({ file, width, quality }) {
     const optimizedSizeKB = Math.round(outputBuffer.length / 1024);
     const saving = Math.round((1 - optimizedSizeKB / originalSizeKB) * 100);
 
-    console.log(
-      `  OK  ${file.padEnd(20)} ${String(originalSizeKB + " KB").padStart(9)} -> ${String(optimizedSizeKB + " KB").padStart(8)} WebP  (-${saving}%)`
-    );
-
     return { file, originalSizeKB, optimizedSizeKB, saving };
   } catch (err) {
     console.error(`  ERROR processing ${file}: ${err.message}`);
@@ -95,10 +91,10 @@ async function processImage({ file, width, quality }) {
 }
 
 async function main() {
-  console.log("\nSabiGuy Landing Page Image Optimizer");
-  console.log("=====================================");
-  console.log(`Input:  ${inputDir}`);
-  console.log(`Output: ${outputDir}\n`);
+  // console.log("\nSabiGuy Landing Page Image Optimizer");
+  // console.log("=====================================");
+  // console.log(`Input:  ${inputDir}`);
+  // console.log(`Output: ${outputDir}\n`);
 
   const results = [];
 
@@ -112,11 +108,11 @@ async function main() {
     const totalAfterKB  = results.reduce((s, r) => s + r.optimizedSizeKB, 0);
     const totalSaving   = Math.round((1 - totalAfterKB / totalBeforeKB) * 100);
 
-    console.log("\n=====================================");
-    console.log(`Total before: ${Math.round(totalBeforeKB / 1024)} MB`);
-    console.log(`Total after:  ${Math.round(totalAfterKB / 1024)} MB`);
-    console.log(`Saved:        ${Math.round((totalBeforeKB - totalAfterKB) / 1024)} MB (-${totalSaving}%)`);
-    console.log("\nDone. WebP images saved to public/home/optimized/");
+    // console.log("\n=====================================");
+    // console.log(`Total before: ${Math.round(totalBeforeKB / 1024)} MB`);
+    // console.log(`Total after:  ${Math.round(totalAfterKB / 1024)} MB`);
+    // console.log(`Saved:        ${Math.round((totalBeforeKB - totalAfterKB) / 1024)} MB (-${totalSaving}%)`);
+    // console.log("\nDone. WebP images saved to public/home/optimized/");
   }
 }
 

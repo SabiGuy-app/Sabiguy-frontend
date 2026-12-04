@@ -63,7 +63,7 @@ export default function StepOne({ onNext, email }) {
         },
       );
 
-      console.log("Backend response:", response);
+      // console.log("Backend response:", response);
 
       if (
         response.data?.message?.startsWith(
@@ -157,7 +157,7 @@ export default function StepOne({ onNext, email }) {
         );
 
         const profile = await userInfo.json();
-        console.log("Google Profile:", profile);
+        // console.log("Google Profile:", profile);
 
         // Make sure you're sending the access_token
         const res = await fetch(
@@ -174,7 +174,7 @@ export default function StepOne({ onNext, email }) {
         );
 
         const data = await res.json();
-        console.log("Server response:", data);
+        // console.log("Server response:", data);
 
         const googleEmail =
           data?.email || data?.newUser?.email || profile?.email || "";
