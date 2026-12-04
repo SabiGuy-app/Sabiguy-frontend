@@ -14,7 +14,7 @@ if (!fs.existsSync(OUTPUT_DIR)) {
 }
 
 const optimizeImages = async () => {
-  console.log(' Starting image optimization...');
+  // console.log(' Starting image optimization...');
 
   const files = fs.readdirSync(INPUT_DIR);
   const imageFiles = files.filter(file =>
@@ -22,7 +22,7 @@ const optimizeImages = async () => {
     !fs.lstatSync(path.join(INPUT_DIR, file)).isDirectory()
   );
 
-  console.log(`Found ${imageFiles.length} images to optimize.`);
+  // console.log(`Found ${imageFiles.length} images to optimize.`);
 
   for (const file of imageFiles) {
     const inputPath = path.join(INPUT_DIR, file);
@@ -30,7 +30,7 @@ const optimizeImages = async () => {
     const outputPath = path.join(OUTPUT_DIR, `${fileName}.webp`);
 
     try {
-      console.log(`Processing: ${file}...`);
+      // console.log(`Processing: ${file}...`);
 
       const image = sharp(inputPath);
       const metadata = await image.metadata();
@@ -58,8 +58,8 @@ const optimizeImages = async () => {
     }
   }
 
-  console.log('\n Optimization complete! Optimized images are in public/home/optimized');
-  console.log('Update your components to use the .webp versions from the optimized folder.');
+  // console.log('\n Optimization complete! Optimized images are in public/home/optimized');
+  // console.log('Update your components to use the .webp versions from the optimized folder.');
 };
 
 optimizeImages();

@@ -55,7 +55,6 @@ export function CallModal({ isOpen, onClose, socket, booking, currentUser, targe
 
       try {
         const apiBase = import.meta.env.VITE_BASE_URL;
-        console.log("[CallModal] loading ICE servers from:", `${apiBase}/api/v1/call/ice-servers`);
         const response = await fetch(
           `${apiBase}/api/v1/call/ice-servers`,
           {
@@ -63,13 +62,13 @@ export function CallModal({ isOpen, onClose, socket, booking, currentUser, targe
           },
         );
         const data = await response.json();
-        console.log("ICE response:", data);
-        console.log(
-          "TURN present:",
-          data?.iceServers?.some((s) => String(s.urls).includes("turn:")),
-        );
+        // console.log("ICE response:", data);
+        // console.log(
+        //   "TURN present:",
+        //   data?.iceServers?.some((s) => String(s.urls).includes("turn:")),
+        // );
         setIceServers(data?.iceServers || []);
-        console.log("[CallModal] ICE servers stored");
+        // console.log("[CallModal] ICE servers stored");
       } catch (error) {
         console.error("Failed to load ICE servers:", error);
         setIceServers([]);

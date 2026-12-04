@@ -67,7 +67,7 @@ export default function StepOne({ onNext }) {
         },
       );
 
-      console.log("Backend response:", response);
+      // console.log("Backend response:", response);
 
       if (response.data?.message === "Email not verified. OTP sent to email") {
         trackEvent("signup_otp_sent", { role: "buyer", method: "password" });
@@ -151,7 +151,7 @@ export default function StepOne({ onNext }) {
         );
 
         const profile = await userInfo.json();
-        console.log("Google Profile:", profile);
+        // console.log("Google Profile:", profile);
 
         const res = await fetch(
           `${import.meta.env.VITE_BASE_URL}/auth/google`,
@@ -167,7 +167,7 @@ export default function StepOne({ onNext }) {
         );
 
         const data = await res.json();
-        console.log("Server response:", data);
+        // console.log("Server response:", data);
 
         const googleEmail =
           data?.email || data?.newUser?.email || profile?.email || "";

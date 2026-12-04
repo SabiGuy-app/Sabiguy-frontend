@@ -9,7 +9,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import axios from "axios";
 import { Formik, ErrorMessage } from "formik";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useGoogleLogin } from "@react-oauth/google";
 import { LoginSchema } from "./schema";
 import ForgotPassword from "../Forgot-Password/ForgotPassword";
@@ -216,7 +216,10 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
+  const location = useLocation();
+  const [successMessage, setSuccessMessage] = useState(
+    () => location.state?.successMessage || "",
+  );
   const [errorMessage, setErrorMessage] = useState("");
   const [showForgotPassword, setShowForgotPassword] = useState(false);
 
@@ -448,7 +451,10 @@ export default function Login() {
           </p>
 
           <Formik
-            initialValues={{ email: "", password: "" }}
+            initialValues={{
+              email: location.state?.email || "",
+              password: "",
+            }}
             onSubmit={handleLogin}
             validationSchema={LoginSchema}
           >

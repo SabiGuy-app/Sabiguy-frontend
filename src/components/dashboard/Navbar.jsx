@@ -154,10 +154,10 @@ export default function Navbar({
 
   // Show toast notification
   const showNotificationToast = (notification) => {
-    console.log(
-      "🔔 showNotificationToast called for type:",
-      notification?.type,
-    );
+    // console.log(
+    //   "🔔 showNotificationToast called for type:",
+    //   notification?.type,
+    // );
 
     // Play sound for all notifications
     // play() method handles initialization internally
@@ -225,7 +225,7 @@ export default function Navbar({
     if (!newSocket) return;
 
     const onConnect = () => {
-      console.log("✅ User socket connected");
+      // console.log("✅ User socket connected");
     };
 
     const onConnectError = (error) => {
@@ -282,7 +282,7 @@ export default function Navbar({
   // Unlock audio on first user interaction to enable autoplay
   useEffect(() => {
     const handleUserInteraction = async () => {
-      console.log("👆 User interaction detected - unlocking audio");
+      // console.log("👆 User interaction detected - unlocking audio");
       await notificationSoundService.unlock();
       // Remove listener after first interaction
       document.removeEventListener("click", handleUserInteraction);
@@ -611,7 +611,7 @@ export default function Navbar({
         });
       });
 
-      console.log("✅ User location permission granted");
+      // console.log("✅ User location permission granted");
 
       // Send an immediate update on login
       if (position?.coords) {

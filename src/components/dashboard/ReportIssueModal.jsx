@@ -7,7 +7,7 @@ export default function ReportIssue({ isOpen, onClose}) {
     const [description, setDescription] = useState("");
 
     const handleSubmit = async () => {
-    console.log({ description });
+    // console.log({ description });
     // TODO: API call to submit report
     onClose();
   };

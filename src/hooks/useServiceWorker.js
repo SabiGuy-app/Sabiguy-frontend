@@ -10,12 +10,11 @@ export function useServiceWorker() {
       }
 
       try {
-        console.log("🚀 Attempting to register Service Worker...");
         const registration = await navigator.serviceWorker.register(
           "/firebase-messaging-sw.js",
           { scope: "/" },
         );
-        console.log("✅ Service Worker registered successfully:", registration);
+        // console.log("✅ Service Worker registered successfully:", registration);
 
         // Pass Firebase config to service worker via postMessage
         if (navigator.serviceWorker.controller) {
@@ -47,7 +46,7 @@ export function useServiceWorker() {
         config: firebaseConfig,
       });
 
-      console.log("📨 Firebase config sent to Service Worker");
+      // console.log("📨 Firebase config sent to Service Worker");
     };
 
     registerServiceWorker();
