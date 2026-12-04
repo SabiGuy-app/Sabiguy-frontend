@@ -1,12 +1,52 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import FaceCapture from "../../pages/signup/ServiceProvider/AccountSetup/FacialCapture";
-import { updateUserProfile, verifyUserNin } from "../../api/user";
+import { reverifyUserNin, verifyUserNin } from "../../api/user";
+import { updateProviderProfileDetails } from "../../api/provider";
 import { useAuthStore } from "../../stores/auth.store";
 
 const NIN_LENGTH = 11;
 
-export default function VerifyIdentityModal({ onComplete, onClose }) {
+const getNinVerified = (response) =>
+  response?.ninVerified ??
+  response?.data?.ninVerified ??
+  response?.data?.data?.ninVerified ??
+  response?.data?.profile?.ninVerified;
+
+const isFailedResponse = (response) =>
+  response?.success === false || response?.data?.success === false;
+
+const assertNinVerified = (response) => {
+  if (isFailedResponse(response) || getNinVerified(response) !== true) {
+    throw new Error(
+      response?.message ||
+        response?.data?.message ||
+        "Unable to verify your NIN.",
+    );
+  }
+};
+
+const verifyNinWithServer = async (nin, config = {}) => {
+  let response;
+  try {
+    response = await verifyUserNin(nin, config);
+  } catch (error) {
+    if (error?.response?.status !== 409) throw error;
+    response = await reverifyUserNin(nin, config);
+  }
+  assertNinVerified(response);
+};
+
+const reverifyNinWithServer = async (nin, config = {}) => {
+  const response = await reverifyUserNin(nin, config);
+  assertNinVerified(response);
+};
+
+export default function VerifyIdentityModal({
+  onComplete,
+  onNinVerified,
+  onClose,
+}) {
   const [nin, setNin] = useState("");
   const [ninVerified, setNinVerified] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -30,20 +70,12 @@ export default function VerifyIdentityModal({ onComplete, onClose }) {
     setError("");
 
     try {
-      const response = await verifyUserNin(value, {
+      await verifyNinWithServer(value, {
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
-
-      if (
-        response?.success !== true ||
-        response?.data?.ninVerified !== true
-      ) {
-        setError(response?.message || "Unable to verify your NIN.");
-        return;
-      }
-
       setNinVerified(true);
+      onNinVerified?.(true);
       useAuthStore.getState().updateUser((currentUser) => {
         if (!currentUser) return currentUser;
         const verifiedProfile = { nin: value, ninVerified: true };
@@ -65,6 +97,7 @@ export default function VerifyIdentityModal({ onComplete, onClose }) {
       if (controller.signal.aborted) return;
       setError(
         verificationError?.response?.data?.message ||
+          verificationError?.message ||
           "Unable to verify your NIN. Please try again.",
       );
     } finally {
@@ -93,15 +126,44 @@ export default function VerifyIdentityModal({ onComplete, onClose }) {
       throw new Error("Verify your NIN before saving your facial capture.");
     }
 
-    const response = await updateUserProfile({
+    const response = await updateProviderProfileDetails({
       nin,
-      ninVerified: true,
       facialCapture,
     });
-    if (response?.success === false) {
-      throw new Error(response.message || "Unable to save your profile.");
+    if (isFailedResponse(response)) {
+      throw new Error(
+        response?.message ||
+          response?.data?.message ||
+          "Unable to save your profile.",
+      );
     }
 
+    // Saving identity details invalidates KYC on the server, so verify again
+    // after the final profile update before treating the provider as verified.
+    try {
+      await reverifyNinWithServer(nin);
+    } catch (verificationError) {
+      onNinVerified?.(false);
+      useAuthStore.getState().updateUser((currentUser) => {
+        if (!currentUser) return currentUser;
+        if (currentUser.data) {
+          return {
+            ...currentUser,
+            data: { ...currentUser.data, ninVerified: false },
+          };
+        }
+        if (currentUser.user) {
+          return {
+            ...currentUser,
+            user: { ...currentUser.user, ninVerified: false },
+          };
+        }
+        return { ...currentUser, ninVerified: false };
+      });
+      throw verificationError;
+    }
+
+    onNinVerified?.(true);
     useAuthStore.getState().updateUser((currentUser) => {
       if (!currentUser) return currentUser;
       const verifiedProfile = {

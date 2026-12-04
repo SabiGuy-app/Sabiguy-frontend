@@ -155,6 +155,11 @@ export const updateProviderProfile = async (profileData) => {
   return data;
 };
 
+export const updateProviderProfileDetails = async (profileDetails) => {
+  const { data } = await api.patch("/provider/profile-details", profileDetails);
+  return data;
+};
+
 export const updateProviderBankInfo = async (bankData) => {
   const { data } = await api.put("/provider/bank-info", bankData);
   return data;
