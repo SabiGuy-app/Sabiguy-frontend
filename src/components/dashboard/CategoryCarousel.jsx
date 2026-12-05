@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 
 const AUTOPLAY_INTERVAL_MS = 5000;
 
-export default function CategoryCarousel({ categories, onCategoryClick }) {
+export default function CategoryCarousel({
+  categories,
+  onCategoryClick,
+  showTitle = true,
+}) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [itemsPerPage, setItemsPerPage] = useState(2);
   const [isPaused, setIsPaused] = useState(false);
@@ -55,10 +59,14 @@ export default function CategoryCarousel({ categories, onCategoryClick }) {
       onFocus={() => setIsPaused(true)}
       onBlur={() => setIsPaused(false)}
     >
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-[20px] font-semibold">
-          What do you need today?
-        </h3>
+      <div
+        className={`mb-4 flex items-center ${showTitle ? "justify-between" : "justify-end"}`}
+      >
+        {showTitle && (
+          <h3 className="text-[20px] font-semibold">
+            What do you need today?
+          </h3>
+        )}
 
         <div className="flex items-center gap-2">
           <button
