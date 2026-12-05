@@ -29,9 +29,9 @@ export default function ServiceDetailsModal({ isOpen, onClose, request }) {
     .replace(/\s+/g, "_");
 
   if (!isOpen) return null;
-  console.log(request);
+  // // console.log(request);
   const bookingId = request?.id;
-  console.log(bookingId);
+  // console.log(bookingId);
 
   const handleMessageProvider = () => {
     if (!bookingId) return;

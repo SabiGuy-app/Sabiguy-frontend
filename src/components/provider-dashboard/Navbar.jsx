@@ -222,26 +222,20 @@ export default function ProviderNavbar({ onMenuClick }) {
 
   // Show toast notification
   const showNotificationToast = (notification) => {
-    console.log("🔔 showNotificationToast called with:", notification);
 
-    // Play sound - play() method handles initialization internally
-    console.log("🔊 Playing notification sound...");
+    
     notificationSoundService.play().catch((err) => {
-      console.warn("⚠️ Sound playback failed:", err);
     });
 
     // Show toast
-    console.log("📢 Displaying toast notification...");
     toast.custom(
       (t) => (
         <NotificationToast
           notification={notification}
           onClose={() => {
-            console.log("ðŸ”” Toast closed");
             toast.dismiss(t.id);
           }}
           onClick={() => {
-            console.log("ðŸ”” Toast clicked");
             toast.dismiss(t.id);
             setShowNotifications(true);
           }}
@@ -268,7 +262,6 @@ export default function ProviderNavbar({ onMenuClick }) {
     if (!newSocket) return;
 
     const onConnect = () => {
-      console.log("✅ Provider socket connected");
     };
 
     const onConnectError = (error) => {
@@ -277,7 +270,6 @@ export default function ProviderNavbar({ onMenuClick }) {
 
     // Listen for new notifications via socket
     const onNewNotification = (notification) => {
-      console.log("📬 New notification received:", notification);
       setNotifications((prev) => [notification, ...prev]);
       setUnreadCount((prev) => prev + 1);
       if (bookingRequestNotificationTypes.includes(notification?.type)) {
@@ -342,7 +334,6 @@ export default function ProviderNavbar({ onMenuClick }) {
   // Unlock audio on first user interaction to enable autoplay
   useEffect(() => {
     const handleUserInteraction = async () => {
-      console.log("👆 User interaction detected - unlocking audio");
       await notificationSoundService.unlock();
       // Remove listener after first interaction
       document.removeEventListener("click", handleUserInteraction);
@@ -384,7 +375,7 @@ export default function ProviderNavbar({ onMenuClick }) {
         });
       });
 
-      console.log("âœ… Location permission granted");
+      // console.log("âœ… Location permission granted");
 
       // Start continuous tracking
       locationService.startTracking(socket);
@@ -521,9 +512,9 @@ export default function ProviderNavbar({ onMenuClick }) {
           }
         }
 
-        console.log(
-          `âœ… Availability ${newAvailability ? "enabled" : "disabled"}`,
-        );
+        // console.log(
+        //   `âœ… Availability ${newAvailability ? "enabled" : "disabled"}`,
+        // );
       } else if (isKycVerificationError(data.message)) {
         setShowKycModal(true);
 

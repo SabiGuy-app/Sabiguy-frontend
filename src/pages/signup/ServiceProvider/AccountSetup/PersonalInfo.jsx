@@ -145,8 +145,8 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
   };
 
   const handleSubmit = async (values) => {
-    if (verifyingNin || !ninVerified || values.nin.length !== 11) {
-      setNinVerificationError("Please enter and verify your 11-digit NIN.");
+    if (verifyingNin || (values.nin && !ninVerified)) {
+      setNinVerificationError("Please verify your NIN or leave it blank for now.");
       return;
     }
 
@@ -163,7 +163,7 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
           gender: values.gender,
           city: values.city,
           address: values.address,
-          nin: values.nin,
+          ...(values.nin && ninVerified ? { nin: values.nin } : {}),
         },
         token
           ? {
@@ -180,7 +180,7 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
           step: "personal_info",
         });
         setSuccessMessage("Personal information saved successfully!");
-        onNext({ ...values, ninVerified: true });
+        onNext({ ...values, ninVerified });
       } else {
         setErrorMessage("Failed to save your details. Please try again.");
       }
@@ -311,7 +311,7 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
 
                   <div>
                     <label className="block text-[16px] font-medium text-[#231F20] mb-1.5">
-                      NIN
+                      NIN (optional)
                     </label>
                     <input
                       name="nin"
@@ -365,7 +365,7 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
                     <button
                       type="submit"
                       disabled={
-                        loading || verifyingNin || !ninVerified || !isValid
+                        loading || verifyingNin || !isValid
                       }
                       className="p-3 rounded-md text-white bg-[#005823BF] hover:bg-[#005823] transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                     >

@@ -22,11 +22,11 @@ export default function AlertDetailsModal({ isOpen, onClose, alert: alertData, o
       setAccepting(true);
       setError(null);
 
-      console.log("Accepting booking:", alertData.id);
+      // console.log("Accepting booking:", alertData.id);
 
       const response = await acceptBookings(alertData.id);
 
-      console.log(" Accept response:", response);
+      // console.log(" Accept response:", response);
 
       if (response.success) {
         alert(" Booking accepted successfully!");

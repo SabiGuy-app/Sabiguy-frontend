@@ -80,7 +80,7 @@ export default function FaceCapture({
       try {
         cameraInstanceRef.current.stop();
       } catch (e) {
-        console.log("Camera already stopped");
+        // console.log("Camera already stopped");
       }
       cameraInstanceRef.current = null;
     }
@@ -89,7 +89,7 @@ export default function FaceCapture({
       try {
         faceMeshRef.current.close();
       } catch (e) {
-        console.log("FaceMesh already closed");
+        // console.log("FaceMesh already closed");
       }
       faceMeshRef.current = null;
     }
@@ -311,6 +311,11 @@ export default function FaceCapture({
       setErrorMessage("Your account email is unavailable. Please sign in again.");
       return;
     }
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setErrorMessage("Your session token is missing. Please verify your email and try again.");
+      return;
+    }
 
     setUploading(true);
     setErrorMessage("");
@@ -323,6 +328,9 @@ export default function FaceCapture({
 
       const res = await fetch(uploadEndpoint, {
         method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
         body: formData,
       });
       if (!res.ok) throw new Error(`Upload failed with status: ${res.status}`);

@@ -98,12 +98,12 @@ export default function UserCancellationModal({
         normalizedBookingStatus,
       );
 
-      console.log("Cancellation submitted successfully:", {
-        paymentStatus,
-        bookingStatus,
-        isPaid,
-        isActiveJob,
-      });
+      // console.log("Cancellation submitted successfully:", {
+      //   paymentStatus,
+      //   bookingStatus,
+      //   isPaid,
+      //   isActiveJob,
+      // });
 
       // Paid active jobs show the review screen.
       // Other successful cancellations show the confirmation screen.

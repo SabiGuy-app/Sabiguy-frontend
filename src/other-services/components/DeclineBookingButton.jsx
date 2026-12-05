@@ -31,7 +31,7 @@ export default function DeclineBookingButton({
   }
 
   const handleSubmit = (reason) => {
-    console.log(`Declining as ${role}:`, bookingId, "Reason:", reason);
+    // console.log(`Declining as ${role}:`, bookingId, "Reason:", reason);
     return Promise.resolve({ success: true });
   };
 
