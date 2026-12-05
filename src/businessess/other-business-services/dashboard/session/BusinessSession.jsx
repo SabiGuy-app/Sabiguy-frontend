@@ -9,6 +9,7 @@ import ActivityDetailsModal from "../../../../components/dashboard/ActivityDetai
 import KycVerificationModal from "../../../../components/provider-dashboard/KycVerificationModal";
 import useNotificationCenter from "../../../../hooks/useNotificationCenter";
 import { useAuthStore } from "../../../../stores/auth.store";
+import { getBusinessProfile } from "../../../../api/auth";
 import { businessLocationService } from "../../../../services/locationService";
 import notificationSoundService from "../../../../services/notificationSoundService";
 import { getSharedSocket, releaseSocket } from "../../../../services/socketManager";
@@ -66,7 +67,16 @@ export default function BusinessSession() {
     if (!email) return null;
     try {
       const data = await getBusinessByEmail(email);
-      setBusiness(data);
+      let ninVerified = data?.ninVerified ?? data?.NinVerified;
+      if (ninVerified == null) {
+        try {
+          const profile = await getBusinessProfile();
+          ninVerified = profile?.ninVerified ?? profile?.NinVerified;
+        } catch {
+          // The dashboard can still load if this optional status lookup fails.
+        }
+      }
+      setBusiness({ ...data, ...(ninVerified != null ? { ninVerified } : {}) });
       setAvailable(Boolean(data?.availability?.isAvailable));
       return data;
     } catch (error) {

@@ -91,7 +91,7 @@ export default function BusinessSettingsTab({
   const [providedServiceEditorOpen, setProvidedServiceEditorOpen] =
     useState(false);
   const [services, setServices] = useState([]);
-  const [showAllServiceNames, setShowAllServiceNames] = useState(false);
+  const [showAllServiceNames] = useState(false);
   const { categories } = useServiceCategories();
   // Services offered under the business's category, from /categories.
   const categoryServiceNames = (

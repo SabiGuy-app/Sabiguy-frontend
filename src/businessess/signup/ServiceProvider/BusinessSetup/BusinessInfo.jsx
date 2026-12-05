@@ -4,6 +4,10 @@ import { CheckCircle2 } from "lucide-react";
 import Button from "../../../../components/button";
 import InputField from "../../../../components/InputField";
 import BusinessSetupLayout from "../BusinessSetupLayout";
+import { getNinVerificationFeedback } from "../../../../utils/ninVerificationFeedback";
+import { reverifyUserNin } from "../../../../api/user";
+import NinNameCorrection from "../../../../components/identity/NinNameCorrection";
+import NinSupportChat from "../../../../components/identity/NinSupportChat";
 
 const BUSINESS_DETAILS_ENDPOINT = "/businesses/business-details";
 
@@ -21,6 +25,11 @@ export default function BusinessInfo({ onNext, onBack }) {
   const [verifyingNin, setVerifyingNin] = useState(false);
   const [ninVerified, setNinVerified] = useState(false);
   const [ninError, setNinError] = useState("");
+  const [ninVerificationMessage, setNinVerificationMessage] = useState("");
+  const [ninFeedback, setNinFeedback] = useState(null);
+  const [correctingName, setCorrectingName] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [supportRequired, setSupportRequired] = useState(false);
   const ninVerificationRef = useRef(null);
 
   useEffect(
@@ -46,6 +55,10 @@ export default function BusinessInfo({ onNext, onBack }) {
     setVerifyingNin(false);
     setNinVerified(false);
     setNinError("");
+    setNinVerificationMessage("");
+    setNinFeedback(null);
+    setCorrectingName(false);
+    setSupportRequired(false);
     setErrors((previous) => ({ ...previous, nin: undefined }));
     setForm((previous) => ({ ...previous, nin }));
 
@@ -68,16 +81,17 @@ export default function BusinessInfo({ onNext, onBack }) {
       .then(({ data: responseData }) => {
         if (controller.signal.aborted) return;
 
-        if (
-          responseData?.success === true &&
-          responseData?.data?.ninVerified === true
-        ) {
+        const feedback = getNinVerificationFeedback(responseData);
+        if (feedback.verified) {
           setNinVerified(true);
           setNinError("");
+          setNinVerificationMessage(feedback.message);
           return;
         }
 
-        setNinError(responseData?.message || "Unable to verify your NIN.");
+        setNinError(feedback.message);
+        setNinFeedback(feedback);
+        if (feedback.canReverify) { setNinError(""); setCorrectingName(true); }
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -85,10 +99,10 @@ export default function BusinessInfo({ onNext, onBack }) {
           "Business NIN verification failed:",
           error.response?.status || error.message,
         );
-        setNinError(
-          error.response?.data?.message ||
-            "Unable to verify your NIN. Please try again.",
-        );
+        const feedback = getNinVerificationFeedback(error);
+        setNinError(feedback.message);
+        setNinFeedback(feedback);
+        if (feedback.canReverify) { setNinError(""); setCorrectingName(true); }
       })
       .finally(() => {
         if (ninVerificationRef.current === controller) {
@@ -98,12 +112,53 @@ export default function BusinessInfo({ onNext, onBack }) {
       });
   };
 
+  const reverifyNin = async () => {
+    const controller = new AbortController();
+    ninVerificationRef.current = controller;
+    setVerifyingNin(true);
+    setNinError("");
+    try {
+      const response = await reverifyUserNin({ signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const feedback = getNinVerificationFeedback(response, { reverify: true });
+      setNinFeedback(feedback);
+      if (feedback.verified) {
+        setNinVerified(true);
+        setNinVerificationMessage(feedback.message);
+        setCorrectingName(false);
+      } else {
+        setNinError(feedback.message);
+        if (feedback.reason === "name_mismatch" || feedback.reason === "support") {
+          setSupportRequired(true);
+          setCorrectingName(false);
+          setSupportOpen(true);
+        }
+        if (feedback.reason === "missing_nin") setCorrectingName(false);
+      }
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      const feedback = getNinVerificationFeedback(error, { reverify: true });
+      setNinFeedback(feedback);
+      setNinError(feedback.message);
+      if (feedback.reason === "name_mismatch" || feedback.reason === "support") {
+        setSupportRequired(true);
+        setCorrectingName(false);
+        setSupportOpen(true);
+      }
+      if (feedback.reason === "missing_nin") setCorrectingName(false);
+    } finally {
+      if (ninVerificationRef.current === controller) {
+        ninVerificationRef.current = null;
+        setVerifyingNin(false);
+      }
+    }
+  };
+
   const canContinue = Boolean(
     form.businessName.trim() &&
       form.address.trim() &&
       form.city.trim() &&
-      form.nin.length === 11 &&
-      ninVerified,
+      (!form.nin || (form.nin.length === 11 && ninVerified)),
   );
 
   const validate = () => {
@@ -112,9 +167,9 @@ export default function BusinessInfo({ onNext, onBack }) {
       next.businessName = "Business name is required";
     if (!form.address.trim()) next.address = "Business address is required";
     if (!form.city.trim()) next.city = "City of operation is required";
-    if (form.nin.length !== 11)
-      next.nin = "Please enter your 11-digit NIN";
-    else if (!ninVerified) next.nin = "Please verify your NIN";
+    if (form.nin && form.nin.length !== 11)
+      next.nin = "Please enter all 11 digits or leave NIN blank";
+    else if (form.nin && !ninVerified) next.nin = "Please verify your NIN";
     setErrors(next);
     return Object.keys(next).length === 0;
   };
@@ -123,8 +178,8 @@ export default function BusinessInfo({ onNext, onBack }) {
     setErrorMessage("");
     setSuccessMessage("");
 
-    if (verifyingNin || !ninVerified) {
-      setNinError("Please enter and verify your 11-digit NIN.");
+    if (verifyingNin || (form.nin && !ninVerified)) {
+      setNinError("Please verify your NIN or leave it blank for now.");
       return;
     }
 
@@ -154,7 +209,7 @@ export default function BusinessInfo({ onNext, onBack }) {
         businessName: form.businessName.trim(),
         businessAddress: form.address.trim(),
         cityOfOperation: form.city.trim(),
-        nin: form.nin,
+        ...(ninVerified ? { nin: form.nin } : {}),
       };
 
       const response = await axios.post(
@@ -173,8 +228,7 @@ export default function BusinessInfo({ onNext, onBack }) {
           businessName: form.businessName,
           address: form.address,
           city: form.city,
-          nin: form.nin,
-          ninVerified: true,
+          ...(ninVerified ? { nin: form.nin, ninVerified: true } : {}),
           businessDetails: response.data,
         });
       } else {
@@ -264,7 +318,7 @@ export default function BusinessInfo({ onNext, onBack }) {
                 <div>
                   <InputField
                     name="nin"
-                    label="NIN"
+                    label="NIN (optional)"
                     placeholder="Enter your 11-digit NIN"
                     value={form.nin}
                     onChange={handleNinChange}
@@ -280,7 +334,7 @@ export default function BusinessInfo({ onNext, onBack }) {
                   {ninVerified && form.nin.length === 11 && (
                     <p className="mt-1.5 flex items-center gap-1 text-sm text-green-600">
                       <CheckCircle2 size={16} aria-hidden="true" />
-                      NIN verified
+                      {ninVerificationMessage || "NIN verified"}
                     </p>
                   )}
 
@@ -289,9 +343,18 @@ export default function BusinessInfo({ onNext, onBack }) {
                       {ninError}
                     </p>
                   )}
+                  {ninFeedback?.canReverify && !supportRequired && (
+                    <button type="button" onClick={() => setCorrectingName(true)} className="mt-2 text-sm font-semibold text-[#005823] underline underline-offset-2">Get help with profile name</button>
+                  )}
+                  {(supportRequired || ninFeedback?.reason === "support") && <button type="button" onClick={() => setSupportOpen(true)} className="mt-2 block text-sm font-semibold text-[#005823] underline underline-offset-2">Chat with support</button>}
                   {errors.nin && !ninError && (
                     <p className="mt-1.5 text-sm text-red-600">
                       {errors.nin}
+                    </p>
+                  )}
+                  {!form.nin && (
+                    <p className="mt-1.5 text-sm text-gray-500">
+                      You can verify your identity from the dashboard later.
                     </p>
                   )}
                 </div>
@@ -312,6 +375,22 @@ export default function BusinessInfo({ onNext, onBack }) {
           )}
         </div>
       </div>
+      {correctingName && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/60 p-4">
+          <div role="dialog" aria-modal="true" aria-label="Correct your profile name" className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
+            <NinNameCorrection
+              accountType="business"
+              attemptsRemaining={ninFeedback?.attemptsRemaining}
+              loading={verifyingNin}
+              onBack={() => setCorrectingName(false)}
+              onSupport={() => { setCorrectingName(false); setSupportRequired(true); setSupportOpen(true); }}
+              onReverify={reverifyNin}
+            />
+            {ninError && <p role="alert" className="mt-2 text-sm text-red-600">{ninError}</p>}
+          </div>
+        </div>
+      )}
+      <NinSupportChat open={supportOpen} onClose={() => setSupportOpen(false)} />
     </BusinessSetupLayout>
   );
 }
