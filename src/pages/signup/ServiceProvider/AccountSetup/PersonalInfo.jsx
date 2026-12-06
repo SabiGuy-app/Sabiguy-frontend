@@ -9,7 +9,7 @@ import { trackEvent } from "../../../../services/analytics";
 import { IoIosArrowBack } from "react-icons/io";
 import { CheckCircle2 } from "lucide-react";
 import { getNinVerificationFeedback } from "../../../../utils/ninVerificationFeedback";
-import { reverifyUserNin } from "../../../../api/user";
+import { getSavedNinReverificationFeedback } from "../../../../services/ninVerification";
 import NinNameCorrection from "../../../../components/identity/NinNameCorrection";
 import NinSupportChat from "../../../../components/identity/NinSupportChat";
 
@@ -108,9 +108,8 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
     setVerifyingNin(true);
     setNinVerificationError("");
     try {
-      const response = await reverifyUserNin({ signal: controller.signal });
+      const feedback = await getSavedNinReverificationFeedback({ signal: controller.signal });
       if (controller.signal.aborted) return;
-      const feedback = getNinVerificationFeedback(response, { reverify: true });
       setNinFeedback(feedback);
       if (feedback.verified) {
         setNinVerified(true);
@@ -118,24 +117,14 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
         setCorrectingName(false);
       } else {
         setNinVerificationError(feedback.message);
-        if (feedback.reason === "name_mismatch" || feedback.reason === "support") {
+        if (feedback.reason === "support") {
           setSupportRequired(true);
           setCorrectingName(false);
           setSupportOpen(true);
         }
+        if (feedback.reason === "name_mismatch") setCorrectingName(true);
         if (feedback.reason === "missing_nin") setCorrectingName(false);
       }
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      const feedback = getNinVerificationFeedback(error, { reverify: true });
-      setNinFeedback(feedback);
-      setNinVerificationError(feedback.message);
-      if (feedback.reason === "name_mismatch" || feedback.reason === "support") {
-        setSupportRequired(true);
-        setCorrectingName(false);
-        setSupportOpen(true);
-      }
-      if (feedback.reason === "missing_nin") setCorrectingName(false);
     } finally {
       if (ninVerificationRef.current === controller) {
         ninVerificationRef.current = null;
@@ -394,6 +383,7 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
         <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/60 p-4">
           <div role="dialog" aria-modal="true" aria-label="Correct your profile name" className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
             <NinNameCorrection
+              accountType="provider"
               attemptsRemaining={ninFeedback?.attemptsRemaining}
               loading={verifyingNin}
               onBack={() => setCorrectingName(false)}

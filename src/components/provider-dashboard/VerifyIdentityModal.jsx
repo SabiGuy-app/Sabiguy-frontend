@@ -1,57 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
-import FaceCapture from "../../pages/signup/ServiceProvider/AccountSetup/FacialCapture";
-import { reverifyUserNin, verifyUserNin } from "../../api/user";
+import FaceCapture from "../identity/FaceCapture";
+import { verifyUserNin } from "../../api/user";
 import { updateProviderProfileDetails } from "../../api/provider";
+import NinNameCorrection from "../identity/NinNameCorrection";
+import NinSupportChat from "../identity/NinSupportChat";
 import { useAuthStore } from "../../stores/auth.store";
+import { getNinVerificationFeedback } from "../../utils/ninVerificationFeedback";
+import { getSavedNinReverificationFeedback } from "../../services/ninVerification";
+import { getProviderIdentityStatus } from "../../utils/providerIdentityStatus";
 
 const NIN_LENGTH = 11;
-
-const getNinVerified = (response) =>
-  response?.ninVerified ??
-  response?.data?.ninVerified ??
-  response?.data?.data?.ninVerified ??
-  response?.data?.profile?.ninVerified;
 
 const isFailedResponse = (response) =>
   response?.success === false || response?.data?.success === false;
 
-const assertNinVerified = (response) => {
-  if (isFailedResponse(response) || getNinVerified(response) !== true) {
-    throw new Error(
-      response?.message ||
-        response?.data?.message ||
-        "Unable to verify your NIN.",
-    );
-  }
-};
-
-const verifyNinWithServer = async (nin, config = {}) => {
-  let response;
-  try {
-    response = await verifyUserNin(nin, config);
-  } catch (error) {
-    if (error?.response?.status !== 409) throw error;
-    response = await reverifyUserNin(nin, config);
-  }
-  assertNinVerified(response);
-};
-
-const reverifyNinWithServer = async (nin, config = {}) => {
-  const response = await reverifyUserNin(nin, config);
-  assertNinVerified(response);
+const reverifyNinWithServer = async () => {
+  const feedback = await getSavedNinReverificationFeedback();
+  if (!feedback.verified) throw new Error(feedback.message);
 };
 
 export default function VerifyIdentityModal({
   onComplete,
-  onNinVerified,
   onClose,
 }) {
-  const [nin, setNin] = useState("");
-  const [ninVerified, setNinVerified] = useState(false);
+  const profile = useAuthStore.getState().user?.data || useAuthStore.getState().user?.user || useAuthStore.getState().user || {};
+  const savedNin = String(profile.nin || "").replace(/\D/g, "").slice(0, NIN_LENGTH);
+  const identityStatus = getProviderIdentityStatus(profile);
+  const hasVerifiedNin = identityStatus !== "nin_pending";
+  const [nin, setNin] = useState(savedNin);
+  const [ninVerified, setNinVerified] = useState(hasVerifiedNin);
   const [isVerifying, setIsVerifying] = useState(false);
   const [error, setError] = useState("");
-  const [showFaceCapture, setShowFaceCapture] = useState(false);
+  const [ninFeedback, setNinFeedback] = useState(null);
+  const [correctingName, setCorrectingName] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [supportRequired, setSupportRequired] = useState(false);
+  const [showFaceCapture, setShowFaceCapture] = useState(identityStatus === "face_pending");
   const requestRef = useRef(null);
 
   useEffect(
@@ -61,6 +46,24 @@ export default function VerifyIdentityModal({
     [],
   );
 
+  const markNinVerified = (value) => {
+    setNinVerified(true);
+    setNinFeedback(null);
+    setError("");
+    setCorrectingName(false);
+    useAuthStore.getState().updateUser((currentUser) => {
+      if (!currentUser) return currentUser;
+      const verifiedProfile = { nin: value, ninVerified: true };
+      if (currentUser.data) {
+        return { ...currentUser, data: { ...currentUser.data, ...verifiedProfile } };
+      }
+      if (currentUser.user) {
+        return { ...currentUser, user: { ...currentUser.user, ...verifiedProfile } };
+      }
+      return { ...currentUser, ...verifiedProfile };
+    });
+  };
+
   const verifyNin = async (value) => {
     if (value.length !== NIN_LENGTH) return;
 
@@ -68,38 +71,52 @@ export default function VerifyIdentityModal({
     requestRef.current = controller;
     setIsVerifying(true);
     setError("");
+    setNinFeedback(null);
 
     try {
-      await verifyNinWithServer(value, {
-        signal: controller.signal,
-      });
+      const response = await verifyUserNin(value, { signal: controller.signal });
       if (controller.signal.aborted) return;
-      setNinVerified(true);
-      onNinVerified?.(true);
-      useAuthStore.getState().updateUser((currentUser) => {
-        if (!currentUser) return currentUser;
-        const verifiedProfile = { nin: value, ninVerified: true };
-        if (currentUser.data) {
-          return {
-            ...currentUser,
-            data: { ...currentUser.data, ...verifiedProfile },
-          };
-        }
-        if (currentUser.user) {
-          return {
-            ...currentUser,
-            user: { ...currentUser.user, ...verifiedProfile },
-          };
-        }
-        return { ...currentUser, ...verifiedProfile };
-      });
+      const feedback = getNinVerificationFeedback(response);
+      if (feedback.verified) markNinVerified(value);
+      else {
+        setNinFeedback(feedback);
+        if (feedback.canReverify) setCorrectingName(true);
+        else setError(feedback.message);
+      }
     } catch (verificationError) {
       if (controller.signal.aborted) return;
-      setError(
-        verificationError?.response?.data?.message ||
-          verificationError?.message ||
-          "Unable to verify your NIN. Please try again.",
-      );
+      const feedback = getNinVerificationFeedback(verificationError);
+      setNinFeedback(feedback);
+      if (feedback.canReverify) setCorrectingName(true);
+      else setError(feedback.message);
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setIsVerifying(false);
+      }
+    }
+  };
+
+  const reverifyNin = async () => {
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setIsVerifying(true);
+    setError("");
+    try {
+      const feedback = await getSavedNinReverificationFeedback({ signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (feedback.verified) markNinVerified(nin);
+      else {
+        setNinFeedback(feedback);
+        setError(feedback.message);
+        if (feedback.reason === "support") {
+          setSupportRequired(true);
+          setCorrectingName(false);
+          setSupportOpen(true);
+        }
+        if (feedback.reason === "name_mismatch") setCorrectingName(true);
+        if (feedback.reason === "missing_nin") setCorrectingName(false);
+      }
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null;
@@ -117,17 +134,20 @@ export default function VerifyIdentityModal({
     setIsVerifying(false);
     setNinVerified(false);
     setError("");
+    setNinFeedback(null);
+    setCorrectingName(false);
+    setSupportRequired(false);
     setNin(value);
     if (value.length === NIN_LENGTH) verifyNin(value);
   };
 
   const saveProviderIdentity = async (facialCapture) => {
-    if (!ninVerified || nin.length !== NIN_LENGTH) {
+    if (!ninVerified) {
       throw new Error("Verify your NIN before saving your facial capture.");
     }
 
     const response = await updateProviderProfileDetails({
-      nin,
+      ...(nin.length === NIN_LENGTH ? { nin } : {}),
       facialCapture,
     });
     if (isFailedResponse(response)) {
@@ -141,9 +161,8 @@ export default function VerifyIdentityModal({
     // Saving identity details invalidates KYC on the server, so verify again
     // after the final profile update before treating the provider as verified.
     try {
-      await reverifyNinWithServer(nin);
+      await reverifyNinWithServer();
     } catch (verificationError) {
-      onNinVerified?.(false);
       useAuthStore.getState().updateUser((currentUser) => {
         if (!currentUser) return currentUser;
         if (currentUser.data) {
@@ -163,11 +182,10 @@ export default function VerifyIdentityModal({
       throw verificationError;
     }
 
-    onNinVerified?.(true);
     useAuthStore.getState().updateUser((currentUser) => {
       if (!currentUser) return currentUser;
       const verifiedProfile = {
-        nin,
+        ...(nin.length === NIN_LENGTH ? { nin } : {}),
         ninVerified: true,
         facialCapture,
       };
@@ -243,6 +261,20 @@ export default function VerifyIdentityModal({
           </button>
         </div>
 
+        {correctingName ? (
+          <>
+          <NinNameCorrection
+            accountType="provider"
+            initialName={useAuthStore.getState().user?.data?.fullName}
+            attemptsRemaining={ninFeedback?.attemptsRemaining}
+            loading={isVerifying}
+            onBack={() => setCorrectingName(false)}
+            onReverify={reverifyNin}
+          />
+          {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
+          </>
+        ) : (
+        <>
         <label
           htmlFor="provider-identity-nin"
           className="mb-1.5 block text-sm font-medium text-gray-800"
@@ -291,6 +323,16 @@ export default function VerifyIdentityModal({
             {error}
           </p>
         )}
+        {ninFeedback?.canReverify && !supportRequired && (
+          <button type="button" onClick={() => setCorrectingName(true)} className="mt-2 text-sm font-semibold text-[#005823] underline underline-offset-2">
+            Correct profile name
+          </button>
+        )}
+        {(supportRequired || ninFeedback?.reason === "support") && (
+          <button type="button" onClick={() => setSupportOpen(true)} className="mt-2 block text-sm font-semibold text-[#005823] underline underline-offset-2">
+            Chat with support
+          </button>
+        )}
 
         <button
           type="button"
@@ -300,7 +342,10 @@ export default function VerifyIdentityModal({
         >
           Continue to face capture
         </button>
+        </>
+        )}
       </section>
+      <NinSupportChat open={supportOpen} onClose={() => setSupportOpen(false)} />
     </div>
   );
 }

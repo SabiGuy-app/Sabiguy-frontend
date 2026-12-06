@@ -5,7 +5,7 @@ import Button from "../../../../components/button";
 import InputField from "../../../../components/InputField";
 import BusinessSetupLayout from "../BusinessSetupLayout";
 import { getNinVerificationFeedback } from "../../../../utils/ninVerificationFeedback";
-import { reverifyUserNin } from "../../../../api/user";
+import { getSavedNinReverificationFeedback } from "../../../../services/ninVerification";
 import NinNameCorrection from "../../../../components/identity/NinNameCorrection";
 import NinSupportChat from "../../../../components/identity/NinSupportChat";
 
@@ -118,9 +118,8 @@ export default function BusinessInfo({ onNext, onBack }) {
     setVerifyingNin(true);
     setNinError("");
     try {
-      const response = await reverifyUserNin({ signal: controller.signal });
+      const feedback = await getSavedNinReverificationFeedback({ signal: controller.signal });
       if (controller.signal.aborted) return;
-      const feedback = getNinVerificationFeedback(response, { reverify: true });
       setNinFeedback(feedback);
       if (feedback.verified) {
         setNinVerified(true);
@@ -128,24 +127,14 @@ export default function BusinessInfo({ onNext, onBack }) {
         setCorrectingName(false);
       } else {
         setNinError(feedback.message);
-        if (feedback.reason === "name_mismatch" || feedback.reason === "support") {
+        if (feedback.reason === "support") {
           setSupportRequired(true);
           setCorrectingName(false);
           setSupportOpen(true);
         }
+        if (feedback.reason === "name_mismatch") setCorrectingName(true);
         if (feedback.reason === "missing_nin") setCorrectingName(false);
       }
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      const feedback = getNinVerificationFeedback(error, { reverify: true });
-      setNinFeedback(feedback);
-      setNinError(feedback.message);
-      if (feedback.reason === "name_mismatch" || feedback.reason === "support") {
-        setSupportRequired(true);
-        setCorrectingName(false);
-        setSupportOpen(true);
-      }
-      if (feedback.reason === "missing_nin") setCorrectingName(false);
     } finally {
       if (ninVerificationRef.current === controller) {
         ninVerificationRef.current = null;
@@ -383,7 +372,7 @@ export default function BusinessInfo({ onNext, onBack }) {
               attemptsRemaining={ninFeedback?.attemptsRemaining}
               loading={verifyingNin}
               onBack={() => setCorrectingName(false)}
-              onSupport={() => { setCorrectingName(false); setSupportRequired(true); setSupportOpen(true); }}
+              onSupport={() => setSupportOpen(true)}
               onReverify={reverifyNin}
             />
             {ninError && <p role="alert" className="mt-2 text-sm text-red-600">{ninError}</p>}

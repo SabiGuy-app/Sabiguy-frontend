@@ -7,7 +7,7 @@ import Identity from "./AccountSetup/Identity";
 import SkillsVerification from "./AccountSetup/SkillVerification";
 import BankAccountForm from "./AccountSetup/BankAccount";
 import { AnimatePresence } from "framer-motion";
-import FaceCapture from "./AccountSetup/FacialCapture";
+import FaceCapture from "../../../components/identity/FaceCapture";
 import FacialCapture from "./AccountSetup/FaceCapture/FacialCapture";
 import UploadDocumnet from "./AccountSetup/UploadDoc";
 import UploadAutoMobile from "./AccountSetup/UploadAutomobile";

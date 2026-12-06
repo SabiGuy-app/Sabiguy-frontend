@@ -1,17 +1,28 @@
 import { useEffect, useState } from "react";
 import { getAuthenticatedProfile } from "../../api/auth";
 import { updateUserProfile } from "../../api/user";
+import { updateProviderProfileDetails } from "../../api/provider";
 import { useAuthStore } from "../../stores/auth.store";
 import NinReverifyAction from "./NinReverifyAction";
 
 const normalizeName = (value) => String(value || "").trim().replace(/\s+/g, " ");
+const readProfileName = (profile) => {
+  const details = profile?.data?.profile || profile?.data?.provider || profile?.data?.user || profile?.data || profile?.profile || profile;
+  return normalizeName(details?.fullName);
+};
 
-export default function NinNameCorrection({ initialName = "", accountType = "user", attemptsRemaining, onReverify, onBack, onSupport, loading }) {
+export default function NinNameCorrection({ initialName = "", accountType = "buyer", attemptsRemaining, onReverify, onBack, onSupport, loading }) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [supportConfirmed, setSupportConfirmed] = useState(false);
+
+  useEffect(() => {
+    setSaved(false);
+    setSupportConfirmed(false);
+  }, [attemptsRemaining]);
 
   useEffect(() => {
     if (accountType === "business") return;
@@ -24,7 +35,7 @@ export default function NinNameCorrection({ initialName = "", accountType = "use
     };
     applyName(initialName);
     getAuthenticatedProfile()
-      .then((profile) => applyName(profile?.data?.fullName || profile?.fullName || initialName))
+      .then((profile) => applyName(readProfileName(profile) || initialName))
       .catch(() => {});
     return () => { active = false; };
   }, [accountType, initialName]);
@@ -39,18 +50,22 @@ export default function NinNameCorrection({ initialName = "", accountType = "use
     setSaving(true);
     setError("");
     try {
-      const response = await updateUserProfile({ fullName });
+      const saveProfile = accountType === "provider" ? updateProviderProfileDetails : updateUserProfile;
+      const response = await saveProfile({ fullName });
       if (response?.success === false) throw new Error(response.message || "Could not update your name.");
       const profile = await getAuthenticatedProfile();
-      const persistedName = normalizeName(profile?.data?.fullName || profile?.fullName);
+      const persistedName = readProfileName(profile);
       if (persistedName.toLowerCase() !== fullName.toLowerCase()) {
         throw new Error("Your name change could not be confirmed. Please try again or contact support.");
       }
       useAuthStore.getState().updateUser((current) => {
         if (!current) return current;
+        const updated = { fullName: persistedName, ...(accountType === "provider" ? { ninVerified: false } : {}) };
         return current.data
-          ? { ...current, data: { ...current.data, fullName: persistedName } }
-          : { ...current, fullName: persistedName };
+          ? { ...current, data: { ...current.data, ...updated } }
+          : current.user
+            ? { ...current, user: { ...current.user, ...updated } }
+            : { ...current, ...updated };
       });
       setSaved(true);
     } catch (saveError) {
@@ -66,13 +81,30 @@ export default function NinNameCorrection({ initialName = "", accountType = "use
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Correct your profile name</h2>
           <p className="mt-1 text-sm text-gray-600">
-            We can't change the name on this business account here right now. Please chat with support before rechecking your NIN.
+            Business account names can't be changed here yet. Ask support to correct the name on your account before rechecking your saved NIN.
           </p>
         </div>
         <div className="flex items-center gap-4">
-          <button type="button" onClick={onBack} className="text-sm font-medium text-gray-600">Back</button>
+          <button type="button" onClick={onBack} disabled={loading} className="text-sm font-medium text-gray-600 disabled:opacity-50">Back</button>
           <button type="button" onClick={onSupport} className="rounded-md bg-[#005823] px-4 py-2.5 text-sm font-semibold text-white">Chat with support</button>
         </div>
+        <label className="flex items-start gap-2 text-sm text-gray-700">
+          <input
+            type="checkbox"
+            checked={supportConfirmed}
+            onChange={(event) => setSupportConfirmed(event.target.checked)}
+            disabled={loading}
+            className="mt-1 accent-[#005823]"
+          />
+          Support has confirmed that my account name was corrected.
+        </label>
+        {supportConfirmed && (
+          <NinReverifyAction
+            attemptsRemaining={attemptsRemaining}
+            loading={loading}
+            onConfirm={onReverify}
+          />
+        )}
       </section>
     );
   }

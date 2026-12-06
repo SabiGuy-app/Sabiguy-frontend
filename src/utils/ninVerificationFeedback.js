@@ -21,16 +21,19 @@ export function getNinVerificationFeedback(response, { reverify = false } = {}) 
   }
 
   if (status === 423 || attempts === 0) {
-    return { verified: false, reason: "support", message: "You have no NIN re-verification attempts left. Please contact support for help." };
+    return { verified: false, reason: "support", canReverify: false, attemptsRemaining: 0, message: "You have no NIN re-verification attempts left. Please contact support for help." };
   }
 
   if (status === 422 || Number.isInteger(attempts) || /name does not match|details do not match/.test(message)) {
     if (reverify) {
+      const remaining = Number.isInteger(attempts)
+        ? ` You have ${attempts} re-verification ${attempts === 1 ? "attempt" : "attempts"} left.`
+        : "";
       return {
         verified: false,
         reason: "name_mismatch",
-        message: "Your updated profile name still doesn't match your NIN record. Please chat with support for help.",
-        canReverify: false,
+        message: `Your updated profile name still doesn't match your NIN record.${remaining} Correct your profile name before rechecking again, or chat with support for help.`,
+        canReverify: true,
         attemptsRemaining: Number.isInteger(attempts) ? attempts : null,
       };
     }

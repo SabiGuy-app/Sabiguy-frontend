@@ -2,6 +2,11 @@ import { useState } from "react";
 
 export default function NinReverifyAction({ attemptsRemaining, loading, onConfirm }) {
   const [confirming, setConfirming] = useState(false);
+  const noAttemptsLeft = Number.isInteger(attemptsRemaining) && attemptsRemaining <= 0;
+
+  if (noAttemptsLeft) {
+    return <p className="mt-2 text-sm text-red-600">No rechecks remain. Please contact support for help.</p>;
+  }
 
   if (!confirming) {
     return (

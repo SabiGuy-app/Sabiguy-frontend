@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import api from "../../api/axios";
-import { reverifyUserNin } from "../../api/user";
+import { getSavedNinReverificationFeedback } from "../../services/ninVerification";
 import NinNameCorrection from "../../components/identity/NinNameCorrection";
 import NinSupportChat from "../../components/identity/NinSupportChat";
 import { getBusinessProfile } from "../../api/auth";
-import FaceCapture from "../../pages/signup/ServiceProvider/AccountSetup/FacialCapture";
+import FaceCapture from "../../components/identity/FaceCapture";
 import { getNinVerificationFeedback } from "../../utils/ninVerificationFeedback";
 
 const NIN_LENGTH = 11;
@@ -88,34 +88,24 @@ export default function BusinessIdentityPrompt({ business, onClose, onComplete }
     setVerifying(true);
     setError("");
     try {
-      const response = await reverifyUserNin({ signal: controller.signal });
+      const feedback = await getSavedNinReverificationFeedback({ signal: controller.signal });
       if (controller.signal.aborted) return;
-      const feedback = getNinVerificationFeedback(response, { reverify: true });
       if (feedback.verified) {
         setNinFeedback(null);
         setVerificationMessage(feedback.message);
         setVerified(true);
+        setStage("nin");
       } else {
         setNinFeedback(feedback);
         setError(feedback.message);
-        if (feedback.reason === "name_mismatch" || feedback.reason === "support") {
+        if (feedback.reason === "support") {
           setSupportRequired(true);
           setStage("nin");
           setSupportOpen(true);
         }
+        if (feedback.reason === "name_mismatch") setStage("name");
         if (feedback.reason === "missing_nin") setStage("nin");
       }
-    } catch (requestError) {
-      if (controller.signal.aborted) return;
-      const feedback = getNinVerificationFeedback(requestError, { reverify: true });
-      setNinFeedback(feedback);
-      setError(feedback.message);
-      if (feedback.reason === "name_mismatch" || feedback.reason === "support") {
-        setSupportRequired(true);
-        setStage("nin");
-        setSupportOpen(true);
-      }
-      if (feedback.reason === "missing_nin") setStage("nin");
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null;
@@ -183,7 +173,7 @@ export default function BusinessIdentityPrompt({ business, onClose, onComplete }
               attemptsRemaining={ninFeedback?.attemptsRemaining}
               loading={verifying}
               onBack={() => setStage("nin")}
-              onSupport={() => { setStage("nin"); setSupportRequired(true); setSupportOpen(true); }}
+              onSupport={() => setSupportOpen(true)}
               onReverify={reverifyNin}
             />
             {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}

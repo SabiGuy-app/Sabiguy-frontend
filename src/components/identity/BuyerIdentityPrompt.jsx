@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
-import FaceCapture from "../../pages/signup/ServiceProvider/AccountSetup/FacialCapture";
-import { reverifyUserNin, updateUserProfile, verifyUserNin } from "../../api/user";
+import FaceCapture from "./FaceCapture";
+import { updateUserProfile, verifyUserNin } from "../../api/user";
 import NinNameCorrection from "./NinNameCorrection";
 import NinSupportChat from "./NinSupportChat";
 import { useAuthStore } from "../../stores/auth.store";
 import { getUserRecord } from "../../utils/buyerKycStatus";
 import { getNinVerificationFeedback } from "../../utils/ninVerificationFeedback";
+import { getSavedNinReverificationFeedback } from "../../services/ninVerification";
 
 const NIN_LENGTH = 11;
 
@@ -84,9 +85,8 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
     setVerifyingNin(true);
     setNinError("");
     try {
-      const response = await reverifyUserNin({ signal: controller.signal });
+      const feedback = await getSavedNinReverificationFeedback({ signal: controller.signal });
       if (controller.signal.aborted) return;
-      const feedback = getNinVerificationFeedback(response, { reverify: true });
       if (feedback.verified) {
         setNinFeedback(null);
         setNinVerified(true);
@@ -94,24 +94,14 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
       } else {
         setNinFeedback(feedback);
         setNinError(feedback.message);
-        if (feedback.reason === "name_mismatch" || feedback.reason === "support") {
+        if (feedback.reason === "support") {
           setSupportRequired(true);
           setStage("nin");
           setSupportOpen(true);
         }
+        if (feedback.reason === "name_mismatch") setStage("name");
         if (feedback.reason === "missing_nin") setStage("nin");
       }
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      const feedback = getNinVerificationFeedback(error, { reverify: true });
-      setNinFeedback(feedback);
-      setNinError(feedback.message);
-      if (feedback.reason === "name_mismatch" || feedback.reason === "support") {
-        setSupportRequired(true);
-        setStage("nin");
-        setSupportOpen(true);
-      }
-      if (feedback.reason === "missing_nin") setStage("nin");
     } finally {
       if (ninRequestRef.current === controller) {
         ninRequestRef.current = null;
@@ -228,6 +218,7 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
         {stage === "name" ? (
           <div>
             <NinNameCorrection
+              accountType="buyer"
               initialName={profile.fullName}
               attemptsRemaining={ninFeedback?.attemptsRemaining}
               loading={verifyingNin}
