@@ -143,9 +143,8 @@ const getProviderKycStatus = async (email) => {
   return "done";
 };
 
-// Service details completes onboarding at level 4; anything below still has a
-// step to finish. Completion is authoritative regardless of level.
-const BUSINESS_ONBOARDING_COMPLETE_LEVEL = 4;
+// Document verification completes required onboarding; services can be added later.
+const BUSINESS_ONBOARDING_COMPLETE_LEVEL = 3;
 
 // The login response already carries the business owner's KYC progress, so use
 // it directly instead of a second lookup. Returns null when the response did
@@ -196,8 +195,7 @@ const getBusinessKycStatus = async (email) => {
       return "incomplete";
     }
 
-    // Service details completes level 4; level 3 still needs that setup step.
-    if (level < 4) {
+    if (level < BUSINESS_ONBOARDING_COMPLETE_LEVEL) {
       localStorage.setItem("kycLevel", String(level));
       localStorage.setItem("email", email);
       return "incomplete";

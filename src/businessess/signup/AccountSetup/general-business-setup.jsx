@@ -6,7 +6,7 @@ import AddVehicleForm from "../ServiceProvider/BusinessSetup/AddVehicleForm";
 import CategoryService from "./business-setup/category-service";
 import { useServiceCategories } from "../../../stores/serviceCategories.store";
 
-export default function GeneralBusinessSetup({ onBack, onNext, onCategoryChange }) {
+export default function GeneralBusinessSetup({ onBack, onNext, onCategoryChange, onSkip }) {
   const [category, setCategory] = useState("");
   const { categories } = useServiceCategories();
 
@@ -59,6 +59,13 @@ export default function GeneralBusinessSetup({ onBack, onNext, onCategoryChange 
         <div className="mt-6">
           <ServiceCategorySelect value={category} onChange={handleCategoryChange} />
         </div>
+        <button
+          type="button"
+          onClick={onSkip}
+          className="mt-6 text-sm font-medium text-[#005823] hover:underline"
+        >
+          Skip for now
+        </button>
       </div>
     </BusinessSetupLayout>
   );
