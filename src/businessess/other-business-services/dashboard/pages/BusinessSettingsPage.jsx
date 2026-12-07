@@ -17,6 +17,7 @@ import OperationsSettingsTab from "../components/tabs/OperationsSettingsTab";
 import TeamSettingsTab from "../components/tabs/TeamSettingsTab";
 import BusinessDashboardLayout from "../layout/BusinessDashboardLayout";
 import SwitchToBuyerButton from "../../../../components/auth/SwitchToBuyerButton";
+import { useLocation } from "react-router-dom";
 
 const tabs = [
   {
@@ -58,7 +59,12 @@ const tabs = [
 ];
 
 const BusinessSettingsPage = () => {
-  const [activeTab, setActiveTab] = useState("business");
+  const location = useLocation();
+  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(location.search).get("tab") || "business");
+  useEffect(() => {
+    const requestedTab = new URLSearchParams(location.search).get("tab");
+    if (tabs.some((tab) => tab.id === requestedTab)) setActiveTab(requestedTab);
+  }, [location.search]);
   const ActiveTab = tabs.find((tab) => tab.id === activeTab)?.Component;
 
   const email = useAuthStore((s) => s.user?.data?.email);

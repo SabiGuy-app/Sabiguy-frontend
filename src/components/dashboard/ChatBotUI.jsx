@@ -241,7 +241,9 @@ export default function ChatBotUI({
   const actualFaqArray = Array.isArray(faqs) ? faqs : (faqs?.data || []);
   const displayFAQs = actualFaqArray.length > 0 && (conversationHistory.length > 0 || userType === "user" || userType === "public")
     ? actualFaqArray
-    : fallbackFAQs;
+    : Array.isArray(initialFaqs) && initialFaqs.length > 0
+      ? initialFaqs
+      : fallbackFAQs;
 
   const greeting = greetingOverride || (userType === "provider"
     ? "What do you need help with?"

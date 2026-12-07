@@ -35,6 +35,7 @@ import { getUserById } from "../../../api/user";
 import api from "../../../api/axios";
 import AccountSetupCarousel from "../../../components/provider-dashboard/AccountSetupCarousel";
 import VerifyIdentityModal from "../../../components/provider-dashboard/VerifyIdentityModal";
+import { getProviderIdentityStatus } from "../../../utils/providerIdentityStatus";
 
 const BUSINESS_CLOCK_IN_PROMPT_KEY = "provider-business-clock-in-prompt";
 
@@ -67,8 +68,6 @@ export default function ProviderDashboard() {
   const [profileStatusLoaded, setProfileStatusLoaded] = useState(false);
   const [profileStatusError, setProfileStatusError] = useState("");
   const [showIdentityModal, setShowIdentityModal] = useState(false);
-  const [identityVerifiedThisSession, setIdentityVerifiedThisSession] =
-    useState(false);
   const invitedBy = user?.data?.invitedBy ?? user?.invitedBy;
   const staffId = user?.data?.staffId ?? user?.staffId;
   const status = user?.data?.status ?? user?.status;
@@ -312,16 +311,17 @@ export default function ProviderDashboard() {
   const totalRevenue = dashboardData?.totalEarnings || 0;
   const activeJobs = dashboardData?.activeBookings || 0;
   const completedJobs = dashboardData?.completedBookings || 0;
-  const ninVerified = user?.data?.ninVerified ?? user?.ninVerified;
+  const identityStatus = getProviderIdentityStatus(user);
   const providerServices = user?.data?.service || user?.data?.services || [];
   const setupCards = [
-    ...(ninVerified === false && !identityVerifiedThisSession
+    ...(identityStatus !== "complete"
       ? [
           {
-            title: "Verify your identity",
-            subtitle:
-              "Add your NIN and a face photo so customers know they can trust you.",
-            action: "Verify now",
+            title: identityStatus === "face_pending" ? "Finish your identity verification" : "Verify your identity",
+            subtitle: identityStatus === "face_pending"
+              ? "Capture your face photo to complete identity verification."
+              : "Add your NIN and a face photo so customers know they can trust you.",
+            action: identityStatus === "face_pending" ? "Capture face" : "Verify now",
             icon: ShieldCheck,
             onClick: () => setShowIdentityModal(true),
           },
@@ -368,9 +368,6 @@ export default function ProviderDashboard() {
       {showIdentityModal && (
         <VerifyIdentityModal
           onClose={() => setShowIdentityModal(false)}
-          onNinVerified={(verified) =>
-            setIdentityVerifiedThisSession(verified)
-          }
           onComplete={() => setShowIdentityModal(false)}
         />
       )}
