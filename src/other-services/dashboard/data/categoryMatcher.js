@@ -51,3 +51,35 @@ export const getCategoryForProvider = (exploreCategories, provider, fallback = n
   });
   return serviceMatches.length === 1 ? serviceMatches[0] : fallback;
 };
+
+export const getCategoryForBookingServices = (
+  categories,
+  services,
+  fallback = null,
+) => {
+  const serviceNames = (Array.isArray(services) ? services : [])
+    .map((service) =>
+      typeof service === "string"
+        ? service
+        : service?.serviceName || service?.name,
+    )
+    .map(normalizeCategoryValue)
+    .filter(Boolean);
+  if (!serviceNames.length) return fallback;
+
+  const categoriesByService = serviceNames.map((serviceName) =>
+    categories.filter((category) =>
+      (category.services || []).some(
+        (service) => normalizeCategoryValue(service?.name) === serviceName,
+      ),
+    ),
+  );
+  if (categoriesByService.some((matches) => !matches.length)) return fallback;
+
+  const commonCategories = categories.filter((category) =>
+    categoriesByService.every((matches) => matches.includes(category)),
+  );
+  if (commonCategories.length === 1) return commonCategories[0];
+  if (fallback && commonCategories.includes(fallback)) return fallback;
+  return fallback;
+};
