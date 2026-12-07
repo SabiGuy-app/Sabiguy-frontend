@@ -35,7 +35,11 @@ import { getBuyerBookingGate } from "../../../../utils/buyerKycStatus";
 import CancelBookingButton from "../../../../components/CancelBookingButton";
 import { useCallContext } from "../../../../components/shared/CallContext";
 import { getServiceCategoryBackendId } from "../../../../stores/serviceCategories.store";
-import { getExploreCategoryBySlug, useExploreCategories } from "../../data/exploreCategories";
+import {
+  getExploreCategoryBySlug,
+  useExploreCategories,
+} from "../../data/exploreCategories";
+import { getCategoryForBookingServices } from "../../data/categoryMatcher";
 
 const countdown = (seconds) =>
   [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
@@ -633,12 +637,19 @@ export default function ServiceBookingFlow({
         );
       }
 
+      const services =
+        booking.services?.length > 0
+          ? booking.services
+          : [{ serviceName: booking.service }];
+      const bookingCategory = getCategoryForBookingServices(
+        exploreCategories,
+        services,
+        category,
+      );
+
       const response = await store.submit({
-        category: getServiceCategoryBackendId(category),
-        service:
-          booking.services?.length > 0
-            ? booking.services
-            : [{ serviceName: booking.service }],
+        category: getServiceCategoryBackendId(bookingCategory),
+        service: services,
         pricingOption: booking.pricingOption || "walk_in",
         date: formatBookingDate(date),
         time: formatBookingTime(date),
