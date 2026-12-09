@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 import FaceCapture from "../identity/FaceCapture";
-import { verifyUserNin } from "../../api/user";
+import { updateUserProfile, verifyUserNin } from "../../api/user";
 import { updateProviderProfileDetails } from "../../api/provider";
 import NinNameCorrection from "../identity/NinNameCorrection";
 import NinSupportChat from "../identity/NinSupportChat";
@@ -23,6 +23,7 @@ const reverifyNinWithServer = async () => {
 export default function VerifyIdentityModal({
   onComplete,
   onClose,
+  accountType = "provider",
 }) {
   const profile = useAuthStore.getState().user?.data || useAuthStore.getState().user?.user || useAuthStore.getState().user || {};
   const savedNin = String(profile.nin || "").replace(/\D/g, "").slice(0, NIN_LENGTH);
@@ -146,7 +147,8 @@ export default function VerifyIdentityModal({
       throw new Error("Verify your NIN before saving your facial capture.");
     }
 
-    const response = await updateProviderProfileDetails({
+    const updateProfile = accountType === "buyer" ? updateUserProfile : updateProviderProfileDetails;
+    const response = await updateProfile({
       ...(nin.length === NIN_LENGTH ? { nin } : {}),
       facialCapture,
     });
@@ -264,7 +266,7 @@ export default function VerifyIdentityModal({
         {correctingName ? (
           <>
           <NinNameCorrection
-            accountType="provider"
+            accountType={accountType}
             initialName={useAuthStore.getState().user?.data?.fullName}
             attemptsRemaining={ninFeedback?.attemptsRemaining}
             loading={isVerifying}

@@ -43,6 +43,7 @@ import DashboardTour from "../../../components/tour/DashboardTour";
 import NotificationTest from "../../../services/testNotify";
 import AccountSetupCarousel from "../../../components/provider-dashboard/AccountSetupCarousel";
 import VerifyIdentityModal from "../../../components/provider-dashboard/VerifyIdentityModal";
+import { getProviderIdentityStatus } from "../../../utils/providerIdentityStatus";
 
 // Every service from /categories, each linking to its category page.
 // The category page then asks the backend which providers actually offer it.
@@ -93,8 +94,6 @@ export default function DashboardHome() {
   // const { providers, setProviders } = useProviderStore();
   const [activeCategory, setActiveCategory] = useState(null);
   const [showIdentityModal, setShowIdentityModal] = useState(false);
-  const [identityVerifiedThisSession, setIdentityVerifiedThisSession] =
-    useState(false);
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
   const { exploreCategories } = useExploreCategories();
@@ -119,9 +118,9 @@ export default function DashboardHome() {
   };
 
   const profile = user?.data || user?.user?.data || user?.user || user || {};
-  const providerServices = profile.service || profile.services || [];
+  const identityStatus = getProviderIdentityStatus(profile);
   const setupCards = [
-    ...(!identityVerifiedThisSession
+    ...(identityStatus !== "complete"
       ? [
           {
             title: "Verify your identity",
@@ -130,21 +129,6 @@ export default function DashboardHome() {
             action: "Verify now",
             icon: ShieldCheck,
             onClick: () => setShowIdentityModal(true),
-          },
-        ]
-      : []),
-    ...(Array.isArray(providerServices) && providerServices.length === 0
-      ? [
-          {
-            title: "Add your services",
-            subtitle:
-              "Choose the services you offer and set your prices so customers can book you.",
-            action: "Add services",
-            icon: BriefcaseBusiness,
-            onClick: () =>
-              navigate("/dashboard/provider/settings", {
-                state: { activeTab: "service" },
-              }),
           },
         ]
       : []),
@@ -280,10 +264,8 @@ export default function DashboardHome() {
       </div>
       {showIdentityModal && (
         <VerifyIdentityModal
+          accountType="buyer"
           onClose={() => setShowIdentityModal(false)}
-          onNinVerified={(verified) =>
-            setIdentityVerifiedThisSession(verified)
-          }
           onComplete={() => setShowIdentityModal(false)}
         />
       )}
