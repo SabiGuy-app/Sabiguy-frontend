@@ -39,7 +39,7 @@ export default function UploadDocument({ onNext, onBack }) {
         ],
       };
 
-      console.log("Sending to backend:", payload);
+      // console.log("Sending to backend:", payload);
 
       const res = await fetch(workVisualsEndpoint, {
         method: "PUT",

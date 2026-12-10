@@ -36,7 +36,10 @@ export const switchToBuyer = async () => {
 };
 
 export const getAuthProfiles = async () => {
-  const { data } = await api.get("/auth/profiles");
+  const token = useAuthStore.getState().token || localStorage.getItem("token");
+  const { data } = await api.get("/auth/profiles", {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
   return data;
 };
 

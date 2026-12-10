@@ -39,7 +39,6 @@ class LocationService {
       options,
     );
 
-    console.log("📍 Location tracking started");
   }
 
   onLocationUpdate(position) {
@@ -62,13 +61,13 @@ class LocationService {
       sourceEmoji = "🌐";
     }
 
-    console.log(`${sourceEmoji} Location Source: ${locationSource}`);
-    console.log("📍 Coordinates:", {
-      latitude,
-      longitude,
-      accuracy: `${Math.round(accuracy)}m`,
-      timestamp: new Date(position.timestamp).toLocaleTimeString(),
-    });
+    // console.log(`${sourceEmoji} Location Source: ${locationSource}`);
+    // console.log("📍 Coordinates:", {
+    //   latitude,
+    //   longitude,
+    //   accuracy: `${Math.round(accuracy)}m`,
+    //   timestamp: new Date(position.timestamp).toLocaleTimeString(),
+    // });
 
     localStorage.setItem(
       this.storageKey,
@@ -117,7 +116,7 @@ class LocationService {
         const address = data.data?.currentLocation?.address;
         if (address) {
           localStorage.setItem("currentLocationAddress", address);
-          console.log("📍 Address saved:", address);
+          // console.log("📍 Address saved:", address);
         }
       })
       .catch((error) => console.error("Error updating location:", error));
@@ -142,7 +141,7 @@ class LocationService {
     if (this.watchId) {
       navigator.geolocation.clearWatch(this.watchId);
       this.watchId = null;
-      console.log("📍 Location tracking stopped");
+      // console.log("📍 Location tracking stopped");
     }
   }
 }

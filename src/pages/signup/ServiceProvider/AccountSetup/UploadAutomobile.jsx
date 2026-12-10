@@ -41,7 +41,7 @@ export default function UploadAutoMobile({ onNext, onBack }) {
         ],
       };
 
-      console.log("Sending to backend:", payload);
+      // console.log("Sending to backend:", payload);
 
       const res = await fetch(workVisualsEndpoint, {
         method: "PUT",

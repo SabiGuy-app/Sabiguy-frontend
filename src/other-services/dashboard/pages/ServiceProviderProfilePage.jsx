@@ -179,7 +179,14 @@ export default function ServiceProviderProfilePage() {
   const { exploreCategories, loading: categoriesLoading } = useExploreCategories();
   const routeCategory = getExploreCategoryBySlug(exploreCategories, categorySlug);
   const [profileCategory, setProfileCategory] = useState(null);
-  const category = profileCategory || routeCategory;
+  const isLegacyBeautyRoute =
+    location.pathname === `/dashboard/beauty/${providerId}`;
+  // A category-specific profile URL comes from the selected search/category
+  // result and must remain authoritative for booking. Only the old generic
+  // /dashboard/beauty/:id route should infer its category from provider data.
+  const category = isLegacyBeautyRoute
+    ? profileCategory || routeCategory
+    : routeCategory || profileCategory;
   const pricingOptions = PRICING_OPTIONS.map((option) =>
     option.value === "walk_in" && category?.id === "beauty"
       ? { ...option, label: "Walk in Salon" }

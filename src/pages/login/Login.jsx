@@ -9,7 +9,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import axios from "axios";
 import { Formik, ErrorMessage } from "formik";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useGoogleLogin } from "@react-oauth/google";
 import { LoginSchema } from "./schema";
 import ForgotPassword from "../Forgot-Password/ForgotPassword";
@@ -143,9 +143,8 @@ const getProviderKycStatus = async (email) => {
   return "done";
 };
 
-// Service details completes onboarding at level 4; anything below still has a
-// step to finish. Completion is authoritative regardless of level.
-const BUSINESS_ONBOARDING_COMPLETE_LEVEL = 4;
+// Document verification completes required onboarding; services can be added later.
+const BUSINESS_ONBOARDING_COMPLETE_LEVEL = 3;
 
 // The login response already carries the business owner's KYC progress, so use
 // it directly instead of a second lookup. Returns null when the response did
@@ -196,8 +195,7 @@ const getBusinessKycStatus = async (email) => {
       return "incomplete";
     }
 
-    // Service details completes level 4; level 3 still needs that setup step.
-    if (level < 4) {
+    if (level < BUSINESS_ONBOARDING_COMPLETE_LEVEL) {
       localStorage.setItem("kycLevel", String(level));
       localStorage.setItem("email", email);
       return "incomplete";
@@ -216,7 +214,10 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
-  const [successMessage, setSuccessMessage] = useState("");
+  const location = useLocation();
+  const [successMessage, setSuccessMessage] = useState(
+    () => location.state?.successMessage || "",
+  );
   const [errorMessage, setErrorMessage] = useState("");
   const [showForgotPassword, setShowForgotPassword] = useState(false);
 
@@ -448,7 +449,10 @@ export default function Login() {
           </p>
 
           <Formik
-            initialValues={{ email: "", password: "" }}
+            initialValues={{
+              email: location.state?.email || "",
+              password: "",
+            }}
             onSubmit={handleLogin}
             validationSchema={LoginSchema}
           >

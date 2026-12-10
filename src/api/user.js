@@ -31,13 +31,18 @@ export const verifyUserNin = async (nin, config = {}) => {
   return data;
 };
 
-export const reverifyUserNin = async (nin, config = {}) => {
-  const { data } = await api.post("/kyc/nin/reverify", { nin }, config);
+export const reverifyUserNin = async (config = {}) => {
+  const { data } = await api.post("/kyc/nin/reverify", undefined, {
+    ...config,
+    headers: { ...getAuthHeaders(), ...config.headers },
+  });
   return data;
 };
 
 export const updateUserProfile = async (profileData) => {
-  const { data } = await api.put("/users/profile", profileData);
+  const { data } = await api.put("/users/profile", profileData, {
+    headers: getAuthHeaders(),
+  });
   return data;
 };
 
@@ -52,6 +57,8 @@ export const updateUserLocation = async ({ latitude, longitude }) => {
 
 // Works for every account type, unlike /provider/:id which rejects businesses.
 export const getUserById = async (userId) => {
-  const { data } = await api.get(`/users/${userId}`);
+  const { data } = await api.get(`/users/${userId}`, {
+    headers: getAuthHeaders(),
+  });
   return data;
 };

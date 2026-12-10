@@ -58,11 +58,10 @@ export const useChat = () => {
 
     const onConnect = () => {
       if (isMounted.current) setConnectionStatus("connected");
-      console.log("✅ Connected to chat server:", newSocket.id);
     };
 
     const onDisconnect = (reason) => {
-      console.warn("❌ Disconnected from chat server:", reason);
+      // console.warn("❌ Disconnected from chat server:", reason);
       if (isMounted.current) {
         setConnectionStatus(reason === "io server disconnect" ? "disconnected" : "reconnecting");
       }
@@ -363,7 +362,7 @@ export const useChat = () => {
       loadMessages(bookingId);
 
       if (socket && socket.connected) {
-        console.log("🏠 Joining chat room:", bookingId);
+        // console.log("🏠 Joining chat room:", bookingId);
         socket.emit("join_chat", { bookingId });
         markAsRead(bookingId);
       }

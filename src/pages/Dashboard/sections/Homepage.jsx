@@ -21,6 +21,7 @@ import {
   Video,
   WashingMachine,
   X,
+  ShieldCheck,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../../stores/auth.store";
@@ -47,6 +48,9 @@ import new14 from "/new14.png";
 import new15 from "/new15.png";
 import DashboardTour from "../../../components/tour/DashboardTour";
 import NotificationTest from "../../../services/testNotify";
+import AccountSetupCarousel from "../../../components/provider-dashboard/AccountSetupCarousel";
+import VerifyIdentityModal from "../../../components/provider-dashboard/VerifyIdentityModal";
+import { getProviderIdentityStatus } from "../../../utils/providerIdentityStatus";
 
 // Every service from /categories, each linking to its category page.
 // The category page then asks the backend which providers actually offer it.
@@ -96,6 +100,7 @@ export default function DashboardHome() {
   const hydrated = useAuthStore((state) => state.hydrated);
   // const { providers, setProviders } = useProviderStore();
   const [activeCategory, setActiveCategory] = useState(null);
+  const [showIdentityModal, setShowIdentityModal] = useState(false);
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
   const { exploreCategories } = useExploreCategories();
@@ -118,6 +123,23 @@ export default function DashboardHome() {
   const submitSearch = () => {
     if (query) navigate(providerSearchPath);
   };
+
+  const profile = user?.data || user?.user?.data || user?.user || user || {};
+  const identityStatus = getProviderIdentityStatus(profile);
+  const setupCards = [
+    ...(identityStatus !== "complete"
+      ? [
+          {
+            title: "Verify your identity",
+            subtitle:
+              "Add your NIN and a face photo so customers know they can trust you.",
+            action: "Verify now",
+            icon: ShieldCheck,
+            onClick: () => setShowIdentityModal(true),
+          },
+        ]
+      : []),
+  ];
 
   if (!hydrated) {
     return (
@@ -310,13 +332,24 @@ export default function DashboardHome() {
       searchPlaceholder="Search for anything"
     >
       <DashboardTour />
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold mb-3">
+      <div className="mb-5 mt-2 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <h2 className="mb-4 text-lg font-semibold">
             Welcome Back, {user?.data?.fullName?.split(" ")[0]} 👋
           </h2>
+          <h3 className="text-[20px] font-semibold">What do you need today?</h3>
+        </div>
+        <div className="w-full lg:max-w-xl">
+          <AccountSetupCarousel cards={setupCards} />
         </div>
       </div>
+      {showIdentityModal && (
+        <VerifyIdentityModal
+          accountType="buyer"
+          onClose={() => setShowIdentityModal(false)}
+          onComplete={() => setShowIdentityModal(false)}
+        />
+      )}
 
       {searchTerm.trim() && (
         <section
@@ -432,6 +465,7 @@ export default function DashboardHome() {
         <CategoryCarousel
           categories={categories}
           onCategoryClick={handleCategoryClick}
+          showTitle={false}
         />
       </div>
       {/* <div>

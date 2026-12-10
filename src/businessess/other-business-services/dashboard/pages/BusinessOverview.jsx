@@ -10,6 +10,7 @@ import BookingDialogs from "../components/BookingDialogs";
 import useBusinessBookings from "../hooks/useBusinessBookings";
 import { useBusinessSession } from "../session/businessSessionContext";
 import { getBusinessDashboardStats, getBusinessDashboardActivity } from "../../api/businessess";
+import BusinessSetupBanner from "../../../components/BusinessSetupBanner";
 
 export default function BusinessOverview() {
   const [search, setSearch] = useState("");
@@ -63,11 +64,18 @@ export default function BusinessOverview() {
 
   return (
     <BusinessDashboardLayout search={search} onSearchChange={setSearch}>
-      <div className="business-page-heading">
-        <h1>Overview</h1>
-        <p>
-          {today} - everything happening at {business?.BusinessName || "your business"} right now
-        </p>
+      <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="business-page-heading">
+          <h1>Overview</h1>
+          <p>
+            {today} - everything happening at {business?.BusinessName || "your business"} right now
+          </p>
+        </div>
+        <BusinessSetupBanner
+          business={business}
+          onVerified={refreshBusiness}
+          servicesPath="/other-business-services/dashboard/settings?tab=operations"
+        />
       </div>
       <StatTileRow stats={statTiles} />
       <div className="business-overview-grid">

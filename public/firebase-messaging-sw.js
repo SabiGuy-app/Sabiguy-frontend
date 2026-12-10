@@ -12,12 +12,12 @@ let firebaseConfig = null;
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "INIT_FIREBASE") {
     firebaseConfig = event.data.config;
-    console.log("[SW] Received Firebase config from main app");
+    // console.log("[SW] Received Firebase config from main app");
 
     try {
       firebase.initializeApp(firebaseConfig);
       messaging = firebase.messaging();
-      console.log("[SW] Firebase messaging initialized successfully");
+      // console.log("[SW] Firebase messaging initialized successfully");
     } catch (error) {
       console.error("[SW] Failed to initialize Firebase:", error);
     }
@@ -27,7 +27,7 @@ self.addEventListener("message", (event) => {
 // Handle background messages
 if (messaging) {
   messaging.onBackgroundMessage((payload) => {
-    console.log("Background message received:", payload);
+    // console.log("Background message received:", payload);
 
     const notificationTitle = payload.notification.title;
     const notificationOptions = {
@@ -50,7 +50,7 @@ if (messaging) {
 
 // Handle notification click
 self.addEventListener("notificationclick", (event) => {
-  console.log("Notification clicked:", event);
+  // console.log("Notification clicked:", event);
 
   event.notification.close();
 

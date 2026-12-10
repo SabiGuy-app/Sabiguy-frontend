@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
-import FaceCapture from "../../pages/signup/ServiceProvider/AccountSetup/FacialCapture";
+import FaceCapture from "./FaceCapture";
 import { updateUserProfile, verifyUserNin } from "../../api/user";
+import NinNameCorrection from "./NinNameCorrection";
+import NinSupportChat from "./NinSupportChat";
 import { useAuthStore } from "../../stores/auth.store";
 import { getUserRecord } from "../../utils/buyerKycStatus";
+import { getNinVerificationFeedback } from "../../utils/ninVerificationFeedback";
+import { getSavedNinReverificationFeedback } from "../../services/ninVerification";
 
 const NIN_LENGTH = 11;
 
@@ -20,6 +24,9 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
   const [stage, setStage] = useState(hasVerifiedNin ? "face" : "nin");
   const [verifyingNin, setVerifyingNin] = useState(false);
   const [ninError, setNinError] = useState("");
+  const [ninFeedback, setNinFeedback] = useState(null);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [supportRequired, setSupportRequired] = useState(false);
   const ninRequestRef = useRef(null);
 
   useEffect(
@@ -39,6 +46,7 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
     ninRequestRef.current = controller;
     setVerifyingNin(true);
     setNinError("");
+    setNinFeedback(null);
 
     try {
       const response = await verifyUserNin(value, {
@@ -46,11 +54,11 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
       });
       if (controller.signal.aborted) return;
 
-      if (
-        response?.success !== true ||
-        response?.data?.ninVerified !== true
-      ) {
-        setNinError(response?.message || "Unable to verify your NIN.");
+      const feedback = getNinVerificationFeedback(response);
+      if (!feedback.verified) {
+        setNinError(feedback.message);
+        setNinFeedback(feedback);
+        if (feedback.canReverify) { setNinError(""); setStage("name"); }
         return;
       }
 
@@ -58,10 +66,42 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
       setStage("face");
     } catch (error) {
       if (controller.signal.aborted) return;
-      setNinError(
-        error?.response?.data?.message ||
-          "Unable to verify your NIN. Please try again.",
-      );
+      const feedback = getNinVerificationFeedback(error);
+      setNinError(feedback.message);
+      setNinFeedback(feedback);
+      if (feedback.canReverify) { setNinError(""); setStage("name"); }
+    } finally {
+      if (ninRequestRef.current === controller) {
+        ninRequestRef.current = null;
+        setVerifyingNin(false);
+      }
+    }
+  };
+
+  const reverifyNin = async () => {
+    ninRequestRef.current?.abort();
+    const controller = new AbortController();
+    ninRequestRef.current = controller;
+    setVerifyingNin(true);
+    setNinError("");
+    try {
+      const feedback = await getSavedNinReverificationFeedback({ signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (feedback.verified) {
+        setNinFeedback(null);
+        setNinVerified(true);
+        setStage("face");
+      } else {
+        setNinFeedback(feedback);
+        setNinError(feedback.message);
+        if (feedback.reason === "support") {
+          setSupportRequired(true);
+          setStage("nin");
+          setSupportOpen(true);
+        }
+        if (feedback.reason === "name_mismatch") setStage("name");
+        if (feedback.reason === "missing_nin") setStage("nin");
+      }
     } finally {
       if (ninRequestRef.current === controller) {
         ninRequestRef.current = null;
@@ -79,6 +119,8 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
     setVerifyingNin(false);
     setNinVerified(false);
     setNinError("");
+    setNinFeedback(null);
+    setSupportRequired(false);
     setNin(value);
 
     if (value.length === NIN_LENGTH) {
@@ -173,6 +215,20 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
           </button>
         </div>
 
+        {stage === "name" ? (
+          <div>
+            <NinNameCorrection
+              accountType="buyer"
+              initialName={profile.fullName}
+              attemptsRemaining={ninFeedback?.attemptsRemaining}
+              loading={verifyingNin}
+              onBack={() => setStage("nin")}
+              onReverify={reverifyNin}
+            />
+            {ninError && <p role="alert" className="mt-2 text-sm text-red-600">{ninError}</p>}
+          </div>
+        ) : (
+        <>
         <label
           htmlFor="buyer-identity-nin"
           className="mb-1.5 block text-sm font-medium text-gray-800"
@@ -206,8 +262,10 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
             {ninError}
           </p>
         )}
+        {ninFeedback?.canReverify && !supportRequired && <button type="button" onClick={() => setStage("name")} className="mt-2 text-sm font-semibold text-[#005823] underline underline-offset-2">Correct profile name</button>}
+        {(supportRequired || ninFeedback?.reason === "support") && <button type="button" onClick={() => setSupportOpen(true)} className="mt-2 block text-sm font-semibold text-[#005823] underline underline-offset-2">Chat with support</button>}
 
-        {!ninVerified && (
+        {!ninVerified && !ninFeedback?.canReverify && !supportRequired && ninFeedback?.reason !== "support" && (
           <button
             type="button"
             onClick={() => verifyNin(nin)}
@@ -226,7 +284,10 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
             Continue to face capture
           </button>
         )}
+        </>
+        )}
       </section>
+      <NinSupportChat open={supportOpen} onClose={() => setSupportOpen(false)} />
     </div>
   );
 }
