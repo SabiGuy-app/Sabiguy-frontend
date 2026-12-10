@@ -13,6 +13,7 @@ const NIN_LENGTH = 11;
 export default function VerifyIdentityModal({
   onComplete,
   onClose,
+  accountType = "provider",
 }) {
   const profile = useAuthStore.getState().user?.data || useAuthStore.getState().user?.user || useAuthStore.getState().user || {};
   const savedNin = String(profile.nin || "").replace(/\D/g, "").slice(0, NIN_LENGTH);
@@ -181,7 +182,7 @@ export default function VerifyIdentityModal({
         ) : correctingName ? (
           <>
           <NinNameCorrection
-            accountType="provider"
+            accountType={accountType}
             initialName={useAuthStore.getState().user?.data?.fullName}
             attemptsRemaining={ninFeedback?.attemptsRemaining}
             loading={isVerifying}
