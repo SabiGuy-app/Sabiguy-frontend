@@ -15,8 +15,19 @@ import { trackEvent } from "../../../services/analytics";
 import PasswordRequirements from "../../../components/PasswordRequirements";
 import ForgotPassword from "../../Forgot-Password/ForgotPassword";
 import { SIGNUP_PLATFORM } from "../../../constants/platform";
+import { useAuthStore } from "../../../stores/auth.store";
 
 const MotionDiv = motion.div;
+
+const replaceSignupSession = (token) => {
+  useAuthStore.getState().logout();
+  localStorage.removeItem("token");
+  localStorage.removeItem("refreshToken");
+  if (token) {
+    localStorage.setItem("token", token);
+    useAuthStore.getState().setToken(token);
+  }
+};
 
 export default function StepOne({ onNext, email }) {
   const [showPassword, setShowPassword] = useState(false);
@@ -44,10 +55,11 @@ export default function StepOne({ onNext, email }) {
     setSuccessMessage("");
     trackEvent("signup_started", { role: "provider", method: "password" });
     const effectiveEmail = (email || values.email || "").trim();
+    const fullName = `${values.firstName.trim()} ${values.lastName.trim()}`;
 
     try {
       const payload = {
-        fullName: `${values.firstName.trim()} ${values.lastName.trim()}`,
+        fullName,
         phoneNumber: values.phoneNumber,
         email: effectiveEmail,
         password: values.password,
@@ -76,7 +88,7 @@ export default function StepOne({ onNext, email }) {
         );
         localStorage.setItem("email", effectiveEmail);
         setTimeout(() => {
-          onNext?.({ email: effectiveEmail });
+          onNext?.({ email: effectiveEmail, fullName });
         }, 5000);
         return;
       }
@@ -86,12 +98,10 @@ export default function StepOne({ onNext, email }) {
           role: "provider",
           method: "password",
         });
-        const token = response.data?.token;
-        if (token) {
-          localStorage.setItem("token", token);
-        }
+        const token = response.data?.token || response.data?.data?.token || response.data?.accessToken || response.data?.data?.accessToken;
+        replaceSignupSession(token);
         setSuccessMessage("Registration successful");
-        onNext?.({ email: effectiveEmail });
+        onNext?.({ email: effectiveEmail, fullName });
         localStorage.setItem("email", effectiveEmail);
       } else {
         const data = response.data;
@@ -117,7 +127,7 @@ export default function StepOne({ onNext, email }) {
           );
           localStorage.setItem("email", effectiveEmail);
           setTimeout(() => {
-            onNext?.({ email: effectiveEmail });
+            onNext?.({ email: effectiveEmail, fullName });
           }, 5000);
         } else {
           trackEvent("signup_failed", {
@@ -188,7 +198,7 @@ export default function StepOne({ onNext, email }) {
           );
           localStorage.setItem("email", googleEmail);
           setTimeout(() => {
-            onNext?.({ email: googleEmail });
+            onNext?.({ email: googleEmail, fullName: data?.fullName || data?.newUser?.fullName || profile?.name });
           }, 5000);
           setGoogleLoading(false);
           return;
@@ -203,9 +213,13 @@ export default function StepOne({ onNext, email }) {
           return;
         }
 
-        if (data?.token) {
-          localStorage.setItem("token", data.token);
+        const token = data?.token || data?.data?.token || data?.accessToken || data?.data?.accessToken;
+        if (!token) {
+          setErrorMessage("Your account was created, but no session token was returned. Please sign in to continue.");
+          setGoogleLoading(false);
+          return;
         }
+        replaceSignupSession(token);
 
         if (!googleEmail) {
           trackEvent("signup_failed", { role: "provider", method: "google" });
@@ -220,7 +234,7 @@ export default function StepOne({ onNext, email }) {
         localStorage.setItem("google-email", googleEmail);
         localStorage.setItem("email", googleEmail);
         setGoogleLoading(false);
-        onNext({ email: googleEmail, skipOtp: true });
+        onNext({ email: googleEmail, fullName: data?.fullName || data?.newUser?.fullName || profile?.name, skipOtp: true });
       } catch (err) {
         console.error(err);
         trackEvent("signup_failed", { role: "provider", method: "google" });

@@ -1,24 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
-import FaceCapture from "../identity/FaceCapture";
 import { verifyUserNin } from "../../api/user";
-import { updateProviderProfileDetails } from "../../api/provider";
 import NinNameCorrection from "../identity/NinNameCorrection";
+import NinNameMismatchPrompt from "../identity/NinNameMismatchPrompt";
 import NinSupportChat from "../identity/NinSupportChat";
 import { useAuthStore } from "../../stores/auth.store";
 import { getNinVerificationFeedback } from "../../utils/ninVerificationFeedback";
 import { getSavedNinReverificationFeedback } from "../../services/ninVerification";
-import { getProviderIdentityStatus } from "../../utils/providerIdentityStatus";
 
 const NIN_LENGTH = 11;
-
-const isFailedResponse = (response) =>
-  response?.success === false || response?.data?.success === false;
-
-const reverifyNinWithServer = async () => {
-  const feedback = await getSavedNinReverificationFeedback();
-  if (!feedback.verified) throw new Error(feedback.message);
-};
 
 export default function VerifyIdentityModal({
   onComplete,
@@ -26,17 +16,16 @@ export default function VerifyIdentityModal({
 }) {
   const profile = useAuthStore.getState().user?.data || useAuthStore.getState().user?.user || useAuthStore.getState().user || {};
   const savedNin = String(profile.nin || "").replace(/\D/g, "").slice(0, NIN_LENGTH);
-  const identityStatus = getProviderIdentityStatus(profile);
-  const hasVerifiedNin = identityStatus !== "nin_pending";
+  const hasVerifiedNin = profile.ninVerified === true;
   const [nin, setNin] = useState(savedNin);
   const [ninVerified, setNinVerified] = useState(hasVerifiedNin);
   const [isVerifying, setIsVerifying] = useState(false);
   const [error, setError] = useState("");
   const [ninFeedback, setNinFeedback] = useState(null);
+  const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [correctingName, setCorrectingName] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportRequired, setSupportRequired] = useState(false);
-  const [showFaceCapture, setShowFaceCapture] = useState(identityStatus === "face_pending");
   const requestRef = useRef(null);
 
   useEffect(
@@ -50,6 +39,7 @@ export default function VerifyIdentityModal({
     setNinVerified(true);
     setNinFeedback(null);
     setError("");
+    setShowNamePrompt(false);
     setCorrectingName(false);
     useAuthStore.getState().updateUser((currentUser) => {
       if (!currentUser) return currentUser;
@@ -80,14 +70,16 @@ export default function VerifyIdentityModal({
       if (feedback.verified) markNinVerified(value);
       else {
         setNinFeedback(feedback);
-        if (feedback.canReverify) setCorrectingName(true);
+        if (feedback.reason === "name_mismatch") setShowNamePrompt(true);
+        else if (feedback.canReverify) setCorrectingName(true);
         else setError(feedback.message);
       }
     } catch (verificationError) {
       if (controller.signal.aborted) return;
       const feedback = getNinVerificationFeedback(verificationError);
       setNinFeedback(feedback);
-      if (feedback.canReverify) setCorrectingName(true);
+      if (feedback.reason === "name_mismatch") setShowNamePrompt(true);
+      else if (feedback.canReverify) setCorrectingName(true);
       else setError(feedback.message);
     } finally {
       if (requestRef.current === controller) {
@@ -111,10 +103,14 @@ export default function VerifyIdentityModal({
         setError(feedback.message);
         if (feedback.reason === "support") {
           setSupportRequired(true);
+          setShowNamePrompt(false);
           setCorrectingName(false);
           setSupportOpen(true);
         }
-        if (feedback.reason === "name_mismatch") setCorrectingName(true);
+        if (feedback.reason === "name_mismatch") {
+          setCorrectingName(false);
+          setShowNamePrompt(true);
+        }
         if (feedback.reason === "missing_nin") setCorrectingName(false);
       }
     } finally {
@@ -135,96 +131,12 @@ export default function VerifyIdentityModal({
     setNinVerified(false);
     setError("");
     setNinFeedback(null);
+    setShowNamePrompt(false);
     setCorrectingName(false);
     setSupportRequired(false);
     setNin(value);
     if (value.length === NIN_LENGTH) verifyNin(value);
   };
-
-  const saveProviderIdentity = async (facialCapture) => {
-    if (!ninVerified) {
-      throw new Error("Verify your NIN before saving your facial capture.");
-    }
-
-    const response = await updateProviderProfileDetails({
-      ...(nin.length === NIN_LENGTH ? { nin } : {}),
-      facialCapture,
-    });
-    if (isFailedResponse(response)) {
-      throw new Error(
-        response?.message ||
-          response?.data?.message ||
-          "Unable to save your profile.",
-      );
-    }
-
-    // Saving identity details invalidates KYC on the server, so verify again
-    // after the final profile update before treating the provider as verified.
-    try {
-      await reverifyNinWithServer();
-    } catch (verificationError) {
-      useAuthStore.getState().updateUser((currentUser) => {
-        if (!currentUser) return currentUser;
-        if (currentUser.data) {
-          return {
-            ...currentUser,
-            data: { ...currentUser.data, ninVerified: false },
-          };
-        }
-        if (currentUser.user) {
-          return {
-            ...currentUser,
-            user: { ...currentUser.user, ninVerified: false },
-          };
-        }
-        return { ...currentUser, ninVerified: false };
-      });
-      throw verificationError;
-    }
-
-    useAuthStore.getState().updateUser((currentUser) => {
-      if (!currentUser) return currentUser;
-      const verifiedProfile = {
-        ...(nin.length === NIN_LENGTH ? { nin } : {}),
-        ninVerified: true,
-        facialCapture,
-      };
-      if (currentUser.data) {
-        return {
-          ...currentUser,
-          data: { ...currentUser.data, ...verifiedProfile },
-        };
-      }
-      if (currentUser.user) {
-        return {
-          ...currentUser,
-          user: { ...currentUser.user, ...verifiedProfile },
-        };
-      }
-      return { ...currentUser, ...verifiedProfile };
-    });
-    return { success: true };
-  };
-
-  if (showFaceCapture) {
-    return (
-      <div className="fixed inset-0 z-[120] overflow-y-auto bg-white">
-        <p
-          role="status"
-          className="fixed left-1/2 top-3 z-[130] flex -translate-x-1/2 items-center gap-1 rounded-full bg-green-50 px-3 py-1.5 text-sm font-medium text-green-700 shadow"
-        >
-          <CheckCircle2 size={16} aria-hidden="true" />
-          NIN verified
-        </p>
-        <FaceCapture
-          data={{}}
-          onBack={() => setShowFaceCapture(false)}
-          onNext={onComplete}
-          onSaveCapture={saveProviderIdentity}
-        />
-      </div>
-    );
-  }
 
   return (
     <div
@@ -248,7 +160,7 @@ export default function VerifyIdentityModal({
               Verify your identity
             </h2>
             <p className="mt-1 text-sm text-gray-600">
-              Verify your NIN and capture your face to continue.
+              Verify your NIN to complete your identity verification.
             </p>
           </div>
           <button
@@ -261,7 +173,12 @@ export default function VerifyIdentityModal({
           </button>
         </div>
 
-        {correctingName ? (
+        {showNamePrompt ? (
+          <NinNameMismatchPrompt
+            onContinue={() => { setShowNamePrompt(false); setCorrectingName(true); setError(""); }}
+            onNotNow={onClose}
+          />
+        ) : correctingName ? (
           <>
           <NinNameCorrection
             accountType="provider"
@@ -324,7 +241,7 @@ export default function VerifyIdentityModal({
           </p>
         )}
         {ninFeedback?.canReverify && !supportRequired && (
-          <button type="button" onClick={() => setCorrectingName(true)} className="mt-2 text-sm font-semibold text-[#005823] underline underline-offset-2">
+          <button type="button" onClick={() => { setShowNamePrompt(true); setError(""); }} className="mt-2 text-sm font-semibold text-[#005823] underline underline-offset-2">
             Correct profile name
           </button>
         )}
@@ -336,11 +253,11 @@ export default function VerifyIdentityModal({
 
         <button
           type="button"
-          onClick={() => setShowFaceCapture(true)}
+          onClick={onComplete}
           disabled={!ninVerified}
           className="mt-5 w-full rounded-lg bg-[#34805A] px-4 py-3 font-semibold text-white hover:bg-[#2d6f4f] disabled:cursor-not-allowed disabled:bg-gray-300"
         >
-          Continue to face capture
+          Done
         </button>
         </>
         )}
