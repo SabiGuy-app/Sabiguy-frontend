@@ -26,7 +26,8 @@ import {
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../../stores/auth.store";
 // import { getAllProviders } from "../../../api/provider";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getAuthenticatedProfile, mergeProfilePreservingActiveRole } from "../../../api/auth";
 import {
   getCategoryDestination,
   useExploreCategories,
@@ -49,8 +50,8 @@ import new15 from "/new15.png";
 import DashboardTour from "../../../components/tour/DashboardTour";
 import NotificationTest from "../../../services/testNotify";
 import AccountSetupCarousel from "../../../components/provider-dashboard/AccountSetupCarousel";
-import VerifyIdentityModal from "../../../components/provider-dashboard/VerifyIdentityModal";
-import { getProviderIdentityStatus } from "../../../utils/providerIdentityStatus";
+import BuyerIdentityPrompt from "../../../components/identity/BuyerIdentityPrompt";
+import { isBuyerIdentityComplete } from "../../../utils/buyerKycStatus";
 
 // Every service from /categories, each linking to its category page.
 // The category page then asks the backend which providers actually offer it.
@@ -103,6 +104,20 @@ export default function DashboardHome() {
   const [showIdentityModal, setShowIdentityModal] = useState(false);
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!hydrated || !useAuthStore.getState().token) return;
+    let active = true;
+    getAuthenticatedProfile()
+      .then((freshProfile) => {
+        if (!active || freshProfile.role !== "buyer") return;
+        useAuthStore.getState().updateUser((currentUser) =>
+          mergeProfilePreservingActiveRole(currentUser, freshProfile, "buyer"),
+        );
+      })
+      .catch((error) => console.warn("Could not refresh buyer profile:", error));
+    return () => { active = false; };
+  }, [hydrated]);
   const { exploreCategories } = useExploreCategories();
   const searchableTasks = useMemo(
     () => buildSearchableTasks(exploreCategories),
@@ -125,15 +140,17 @@ export default function DashboardHome() {
   };
 
   const profile = user?.data || user?.user?.data || user?.user || user || {};
-  const identityStatus = getProviderIdentityStatus(profile);
+  const identityComplete = isBuyerIdentityComplete(user);
+  const needsFaceCapture = profile.ninVerified === true && !identityComplete;
   const setupCards = [
-    ...(identityStatus !== "complete"
+    ...(!identityComplete
       ? [
           {
-            title: "Verify your identity",
-            subtitle:
-              "Add your NIN and a face photo so customers know they can trust you.",
-            action: "Verify now",
+            title: needsFaceCapture ? "Complete face capture" : "Verify your identity",
+            subtitle: needsFaceCapture
+              ? "Your NIN is verified. Capture your face to finish identity verification."
+              : "Add your NIN and a face photo so customers know they can trust you.",
+            action: needsFaceCapture ? "Capture face" : "Verify now",
             icon: ShieldCheck,
             onClick: () => setShowIdentityModal(true),
           },
@@ -344,9 +361,8 @@ export default function DashboardHome() {
         </div>
       </div>
       {showIdentityModal && (
-        <VerifyIdentityModal
-          accountType="buyer"
-          onClose={() => setShowIdentityModal(false)}
+        <BuyerIdentityPrompt
+          onCancel={() => setShowIdentityModal(false)}
           onComplete={() => setShowIdentityModal(false)}
         />
       )}
