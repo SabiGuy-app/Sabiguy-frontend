@@ -2,11 +2,19 @@ import React, { useRef, useState, useEffect } from "react";
 import Webcam from "react-webcam";
 import { FaceMesh } from "@mediapipe/face_mesh";
 import { Camera } from "@mediapipe/camera_utils";
-import Button from "../components/Button";
+import Button from "../button";
 import { FaCamera, FaExclamationCircle } from "react-icons/fa";
 import { IoIosArrowBack } from "react-icons/io";
 import { LuRefreshCw } from "react-icons/lu";
-import { useAuthStore } from "../../../../stores/auth.store";
+import { useAuthStore } from "../../stores/auth.store";
+
+const closeSafely = (resource, method) => {
+  try {
+    resource?.[method]();
+  } catch {
+    // Camera cleanup is best-effort when a device has already stopped.
+  }
+};
 
 export default function FaceCapture({
   onNext,
@@ -39,6 +47,7 @@ export default function FaceCapture({
   const [successMessage, setSuccessMessage] = useState("");
   const [captureError, setCaptureError] = useState("");
   const [modelsLoaded, setModelsLoaded] = useState(false);
+  const [detectionReady, setDetectionReady] = useState(false);
   const [cameraError, setCameraError] = useState(null);
 
   const authEmail = useAuthStore(
@@ -49,6 +58,7 @@ export default function FaceCapture({
       state.user?.email,
   );
   const email = [
+    data.email,
     authEmail,
     localStorage.getItem("email"),
     localStorage.getItem("google-email"),
@@ -75,22 +85,16 @@ export default function FaceCapture({
     if (!canvasElement || !canvasCtx || !videoElement) return;
 
     isCleaningUpRef.current = false;
+    let detectionTimer;
+    let receivedFirstResult = false;
 
     if (cameraInstanceRef.current) {
-      try {
-        cameraInstanceRef.current.stop();
-      } catch (e) {
-        console.log("Camera already stopped");
-      }
+      closeSafely(cameraInstanceRef.current, "stop");
       cameraInstanceRef.current = null;
     }
 
     if (faceMeshRef.current) {
-      try {
-        faceMeshRef.current.close();
-      } catch (e) {
-        console.log("FaceMesh already closed");
-      }
+      closeSafely(faceMeshRef.current, "close");
       faceMeshRef.current = null;
     }
 
@@ -108,6 +112,11 @@ export default function FaceCapture({
 
     faceMesh.onResults((results) => {
       if (isCleaningUpRef.current) return;
+
+      if (!receivedFirstResult) {
+        receivedFirstResult = true;
+        detectionTimer = setTimeout(() => setDetectionReady(true), 1500);
+      }
 
       if (
         !results.multiFaceLandmarks ||
@@ -212,23 +221,18 @@ export default function FaceCapture({
 
     return () => {
       isCleaningUpRef.current = true;
+      clearTimeout(detectionTimer);
       if (cameraInstanceRef.current) {
-        try {
-          cameraInstanceRef.current.stop();
-        } catch (e) {}
+        closeSafely(cameraInstanceRef.current, "stop");
         cameraInstanceRef.current = null;
       }
       if (videoElement?.srcObject) {
         videoElement.srcObject.getTracks().forEach((track) => {
-          try {
-            track.stop();
-          } catch (e) {}
+          closeSafely(track, "stop");
         });
       }
       if (faceMeshRef.current) {
-        try {
-          faceMeshRef.current.close();
-        } catch (e) {}
+        closeSafely(faceMeshRef.current, "close");
         faceMeshRef.current = null;
       }
     };
@@ -237,22 +241,16 @@ export default function FaceCapture({
   const stopCamera = () => {
     isCleaningUpRef.current = true;
     if (cameraInstanceRef.current) {
-      try {
-        cameraInstanceRef.current.stop();
-      } catch (e) {}
+      closeSafely(cameraInstanceRef.current, "stop");
       cameraInstanceRef.current = null;
     }
     if (webcamRef.current?.video?.srcObject) {
       webcamRef.current.video.srcObject.getTracks().forEach((track) => {
-        try {
-          track.stop();
-        } catch (e) {}
+        closeSafely(track, "stop");
       });
     }
     if (faceMeshRef.current) {
-      try {
-        faceMeshRef.current.close();
-      } catch (e) {}
+      closeSafely(faceMeshRef.current, "close");
       faceMeshRef.current = null;
     }
   };
@@ -295,6 +293,7 @@ export default function FaceCapture({
     setCaptureError("");
     setErrorMessage("");
     setModelsLoaded(false);
+    setDetectionReady(false);
     setFaceQuality({
       detected: false,
       centered: false,
@@ -311,6 +310,11 @@ export default function FaceCapture({
       setErrorMessage("Your account email is unavailable. Please sign in again.");
       return;
     }
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setErrorMessage("Your session token is missing. Please verify your email and try again.");
+      return;
+    }
 
     setUploading(true);
     setErrorMessage("");
@@ -323,6 +327,9 @@ export default function FaceCapture({
 
       const res = await fetch(uploadEndpoint, {
         method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
         body: formData,
       });
       if (!res.ok) throw new Error(`Upload failed with status: ${res.status}`);
@@ -373,7 +380,10 @@ export default function FaceCapture({
   };
 
   const getFeedbackMessage = () => {
-    if (!modelsLoaded) return "⏳ Initializing face detection...";
+    if (cameraError) return "Camera unavailable";
+    if (!modelsLoaded || (!detectionReady && !faceQuality.detected)) {
+      return "Setting up facial capture...";
+    }
     const { detected, centered, tooClose, tooFar } = faceQuality;
     if (!detected) return "❌ No face detected";
     if (tooClose) return "⚠️ Too close - move back";
@@ -383,7 +393,8 @@ export default function FaceCapture({
   };
 
   const getFeedbackColor = () => {
-    if (!modelsLoaded) return "text-gray-500";
+    if (cameraError) return "text-red-500";
+    if (!modelsLoaded || (!detectionReady && !faceQuality.detected)) return "text-gray-500";
     const { detected, centered, tooClose, tooFar } = faceQuality;
     if (!detected) return "text-red-500";
     if (tooClose || tooFar || !centered) return "text-yellow-600";
@@ -448,12 +459,6 @@ export default function FaceCapture({
         </div>
       ) : !image ? (
         <div className="flex flex-col items-center">
-          {!modelsLoaded && (
-            <div className="mb-4 text-sm text-gray-500">
-              Loading face detection models...
-            </div>
-          )}
-
           <div className="relative w-[280px] h-[280px] mb-5">
             <Webcam
               ref={webcamRef}

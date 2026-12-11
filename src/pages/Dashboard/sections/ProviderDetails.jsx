@@ -78,7 +78,7 @@ export default function ProviderDetails() {
 
   const handleAcceptAndPay = () => {
     // Handle payment logic here
-    console.log("Payment initiated for:", selectedService);
+    // console.log("Payment initiated for:", selectedService);
   };
 
   const getStatusConfig = (status) => {

@@ -199,13 +199,13 @@ export default function TrackRider() {
     wsRef.current = new WebSocket(wsUrl);
 
     wsRef.current.onopen = () => {
-      console.log("WebSocket connected for tracking");
+      // console.log("WebSocket connected for tracking");
     };
 
     wsRef.current.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        console.log("Rider location update:", data);
+        // console.log("Rider location update:", data);
 
         // Update rider location
         // Adjust based on your WebSocket payload structure
@@ -231,7 +231,7 @@ export default function TrackRider() {
     };
 
     wsRef.current.onclose = () => {
-      console.log("WebSocket disconnected");
+      // console.log("WebSocket disconnected");
     };
 
     return () => {

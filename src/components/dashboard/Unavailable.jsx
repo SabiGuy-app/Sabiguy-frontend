@@ -5,12 +5,12 @@ import { FaTools } from "react-icons/fa";
 
 export default function ProviderUnavailableModal({ isOpen, onClose, provider }) {
     const handleSeeSimilar = () => {
-    console.log("Navigate to similar providers");
+    // console.log("Navigate to similar providers");
     onClose();
   };
 
   const handleWaitForProvider = () => {
-    console.log("Set notification for provider");
+    // console.log("Set notification for provider");
     onClose();
   };
 

@@ -16,9 +16,13 @@ import { getAuthenticatedProfile, mergeProfilePreservingActiveRole } from "../..
 import toast from "react-hot-toast";
 import { useEffect } from "react";
 import SwitchToBuyerButton from "../../../components/auth/SwitchToBuyerButton";
+import { useLocation } from "react-router-dom";
 
 export default function ProviderProfilePage() {
-  const [activeTab, setActiveTab] = useState("profile");
+  const location = useLocation();
+  const [activeTab, setActiveTab] = useState(
+    location.state?.activeTab || "profile",
+  );
   const { user, updateUser } = useAuthStore();
   const fileInputRef = useRef(null);
   const [isUploading, setIsUploading] = useState(false);

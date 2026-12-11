@@ -128,6 +128,9 @@ export default function BusinessForm() {
       if (prev === BUSINESS_STEPS.VERIFY_EMAIL && data?.skipOtp) {
         return prev + 2;
       }
+      if (prev === BUSINESS_STEPS.SERVICE_DETAILS && data?.skipServices) {
+        return BUSINESS_STEPS.CONGRATS;
+      }
       return prev + 1;
     });
   };
@@ -177,6 +180,7 @@ export default function BusinessForm() {
       onNext={handleNext}
       onBack={handleBack}
       onCategoryChange={handleBusinessCategoryChange}
+      onSkip={() => handleNext({ skipServices: true })}
     />,
     <BusinessCongrats onNext={handleNext} onBack={handleBack} />,
   ];

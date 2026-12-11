@@ -18,19 +18,15 @@ class NotificationSoundService {
     }
 
     if (this.initialized) {
-      console.log("🎵 Audio already initialized");
       return;
     }
 
     this.initPromise = (async () => {
       try {
-        console.log("🎵 Initializing NotificationSoundService...");
-        console.log("📱 Is Mobile:", this.isMobile);
-        console.log("🍎 Is iOS:", this.isIOS);
+       
 
         // For mobile, prioritize HTML5 Audio which works better
         if (this.isMobile) {
-          console.log("📱 Using mobile-optimized audio setup");
           
           // Pre-create and load audio element
           this.htmlAudio = new Audio("/notifyy.mp3");
@@ -44,7 +40,6 @@ class NotificationSoundService {
             this.htmlAudio.load();
           });
 
-          console.log("✅ Mobile audio pre-loaded");
         }
 
         // Also try Web Audio API for desktop fallback
@@ -53,15 +48,12 @@ class NotificationSoundService {
             const AudioContextClass = window.AudioContext || window.webkitAudioContext;
             this.audioContext = new AudioContextClass();
 
-            console.log("🎵 AudioContext state:", this.audioContext.state);
 
             if (this.audioContext.state === "suspended") {
-              console.log("🎵 Resuming suspended audio context...");
               await this.audioContext.resume();
             }
 
             // Preload the sound
-            console.log("🎵 Fetching audio file for Web Audio API...");
             const response = await fetch("/notifyy.mp3");
             
             if (!response.ok) {
@@ -69,16 +61,14 @@ class NotificationSoundService {
             }
 
             const arrayBuffer = await response.arrayBuffer();
-            console.log("🎵 Decoding audio data...");
             this.buffer = await this.audioContext.decodeAudioData(arrayBuffer);
-            console.log("✅ Web Audio API buffer ready");
           } catch (webAudioError) {
             console.warn("⚠️ Web Audio API setup failed:", webAudioError);
           }
         }
         
         this.initialized = true;
-        console.log("✅ NotificationSoundService initialized successfully");
+        // console.log("✅ NotificationSoundService initialized successfully");
       } catch (error) {
         console.error("❌ Failed to initialize audio:", error);
         this.initialized = false;
@@ -93,39 +83,36 @@ class NotificationSoundService {
   // Play notification sound
   async play() {
     try {
-      console.log("🎵 play() called");
-      console.log("📱 Mobile:", this.isMobile);
-      console.log("🎵 Initialized:", this.initialized);
+      // console.log("🎵 play() called");
+      // console.log("📱 Mobile:", this.isMobile);
+      // console.log("🎵 Initialized:", this.initialized);
 
       if (!this.initialized) {
-        console.log("⚠️ Audio not initialized, attempting to initialize...");
+        // console.log("⚠️ Audio not initialized, attempting to initialize...");
         await this.init();
       }
 
       // MOBILE: Use HTML5 Audio (most reliable on mobile)
       if (this.isMobile && this.htmlAudio) {
         try {
-          console.log("📱 Using mobile HTML5 Audio");
+          // console.log("📱 Using mobile HTML5 Audio");
           
           // Reset to start
           this.htmlAudio.currentTime = 0;
           
           // Unlock audio on iOS if needed
           if (this.isIOS && this.htmlAudio.paused) {
-            console.log("🍎 Unlocking iOS audio...");
           }
           
           const playPromise = this.htmlAudio.play();
           
           if (playPromise !== undefined) {
             await playPromise;
-            console.log("✅ Mobile audio playback started");
           }
           
           // Vibrate on mobile
           if ('vibrate' in navigator) {
             navigator.vibrate([200, 100, 200, 100, 200]);
-            console.log("📳 Vibration triggered");
           }
           
           return;
@@ -137,10 +124,8 @@ class NotificationSoundService {
       // DESKTOP: Try Web Audio API
       if (this.audioContext && this.buffer) {
         try {
-          console.log("💻 Using Web Audio API");
 
           if (this.audioContext.state === "suspended") {
-            console.log("🎵 Resuming audio context...");
             await this.audioContext.resume();
           }
 
@@ -154,7 +139,7 @@ class NotificationSoundService {
           gainNode.connect(this.audioContext.destination);
           
           source.start(0);
-          console.log("✅ Web Audio API playback started");
+          // console.log("✅ Web Audio API playback started");
           
           return;
         } catch (error) {
@@ -163,14 +148,14 @@ class NotificationSoundService {
       }
 
       // FALLBACK: Fresh HTML5 Audio element
-      console.log("🔄 Using fallback HTML5 Audio");
+      // console.log("🔄 Using fallback HTML5 Audio");
       const fallbackAudio = new Audio("/notifyy.mp3");
       fallbackAudio.volume = 1.0;
       
       const playPromise = fallbackAudio.play();
       if (playPromise !== undefined) {
         await playPromise;
-        console.log("✅ Fallback audio played");
+        // console.log("✅ Fallback audio played");
         
         // Vibrate
         if ('vibrate' in navigator) {
@@ -182,7 +167,7 @@ class NotificationSoundService {
       
       // Last resort: just vibrate
       if ('vibrate' in navigator) {
-        console.log("📳 Using vibration only as last resort");
+        // console.log("📳 Using vibration only as last resort");
         navigator.vibrate([200, 100, 200, 100, 200, 100, 200]);
       }
     }
@@ -194,31 +179,29 @@ class NotificationSoundService {
     if (this.htmlAudio) {
       this.htmlAudio.volume = this.volume;
     }
-    console.log(`🔊 Volume set to: ${this.volume}`);
+    // console.log(`🔊 Volume set to: ${this.volume}`);
   }
 
   // Unlock audio context (call on user gesture to enable autoplay)
   async unlock() {
     try {
-      console.log("🔓 Unlocking audio context...");
+      // console.log("🔓 Unlocking audio context...");
       
       // Resume Web Audio Context
       if (this.audioContext && this.audioContext.state === "suspended") {
-        console.log("🔓 Resuming suspended Web Audio context...");
+        // console.log("🔓 Resuming suspended Web Audio context...");
         await this.audioContext.resume();
-        console.log("✅ Web Audio context resumed");
       }
       
       // For HTML5 audio, play and immediately pause to "unlock" it
       if (this.htmlAudio) {
-        console.log("🔓 Unlocking HTML5 audio...");
+        // console.log("🔓 Unlocking HTML5 audio...");
         try {
           const playPromise = this.htmlAudio.play();
           if (playPromise !== undefined) {
             await playPromise;
             this.htmlAudio.pause();
             this.htmlAudio.currentTime = 0;
-            console.log("✅ HTML5 audio unlocked");
           }
         } catch (e) {
           console.warn("⚠️ Could not unlock HTML5 audio:", e);

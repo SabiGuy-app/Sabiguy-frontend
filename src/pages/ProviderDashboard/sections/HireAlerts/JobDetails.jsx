@@ -110,7 +110,7 @@ export default function JobDetailsModal({
       hour12: true,
     });
   };
-  console.log(job);
+  // console.log(job);
 
   const bookingStatus = String(job?.originalData?.status || job?.status || "")
     .trim()

@@ -289,14 +289,14 @@ export default function TrackDelivery() {
     normalizedSubCategory === "book a ride"
       ? bookARideSteps
       : packageDeliverySteps;
-  console.log("alert:", routeLocation.state?.alert);
+  // console.log("alert:", routeLocation.state?.alert);
 
   const completedStepIds = STEPS_COMPLETED_BY_STATUS[bookingStatus] || [1];
 
   const handleStatusUpdate = async () => {
-    console.log("bookingId:", bookingId);
-    console.log("bookingStatus:", bookingStatus);
-    console.log("nextStatus:", STATUS_FLOW[bookingStatus]);
+    // console.log("bookingId:", bookingId);
+    // console.log("bookingStatus:", bookingStatus);
+    // console.log("nextStatus:", STATUS_FLOW[bookingStatus]);
 
     if (!bookingId) return console.error("No bookingId found");
 
@@ -390,16 +390,16 @@ export default function TrackDelivery() {
     }
 
     const wsUrl = `${wsBaseUrl}/tracking/${finalBookingId}`;
-    console.log("Connecting to WebSocket:", wsUrl);
+    // console.log("Connecting to WebSocket:", wsUrl);
 
     try {
       wsRef.current = new WebSocket(wsUrl);
 
       wsRef.current.onopen = () => {
-        console.log(
-          "WebSocket connected for provider tracking:",
-          finalBookingId,
-        );
+        // console.log(
+        //   "WebSocket connected for provider tracking:",
+        //   finalBookingId,
+        // );
       };
 
       wsRef.current.onmessage = (event) => {
@@ -422,7 +422,7 @@ export default function TrackDelivery() {
       };
 
       wsRef.current.onclose = () => {
-        console.log("WebSocket disconnected");
+        // console.log("WebSocket disconnected");
       };
     } catch (wsInitError) {
       console.error("Failed to initialize WebSocket:", wsInitError);

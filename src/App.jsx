@@ -266,7 +266,7 @@ function App() {
 
   // Setup persistent notification listener with beautiful toast
   useEffect(() => {
-    console.log("🔔 Setting up persistent message listener in App...");
+    // console.log("🔔 Setting up persistent message listener in App...");
 
     listenForMessages((payload) => {
       // Display beautiful bold notification toast
@@ -291,7 +291,7 @@ function App() {
         },
       );
 
-      console.log("✅ Toast notification displayed:", title);
+      // console.log("✅ Toast notification displayed:", title);
     });
   }, []);
 
@@ -301,15 +301,15 @@ function App() {
     const initSound = async (event) => {
       if (soundInitialized) return;
 
-      console.log(
-        `👆 User interaction detected (${event.type}), initializing sound...`,
-      );
+      // console.log(
+      //   `👆 User interaction detected (${event.type}), initializing sound...`,
+      // );
 
       try {
         await NotificationSoundService.init();
 
         soundInitialized = true;
-        console.log("✅ Sound service ready");
+        // console.log("✅ Sound service ready");
 
         // Remove all listeners after successful init
         removeAllListeners();

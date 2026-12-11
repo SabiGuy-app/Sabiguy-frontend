@@ -7,7 +7,7 @@ import Identity from "./AccountSetup/Identity";
 import SkillsVerification from "./AccountSetup/SkillVerification";
 import BankAccountForm from "./AccountSetup/BankAccount";
 import { AnimatePresence } from "framer-motion";
-import FaceCapture from "./AccountSetup/FacialCapture";
+import FaceCapture from "../../../components/identity/FaceCapture";
 import FacialCapture from "./AccountSetup/FaceCapture/FacialCapture";
 import UploadDocumnet from "./AccountSetup/UploadDoc";
 import UploadAutoMobile from "./AccountSetup/UploadAutomobile";
@@ -16,13 +16,16 @@ import { useEffect, useState } from "react";
 // import BeautyAndPersonalCare from "./AccountSetup/BeautyAndPersonalCare";
 
 export default function Form() {
-  const switchedIntoProvider = localStorage.getItem("switchProfileOnboarding") === "provider";
+  const switchedIntoProvider =
+    localStorage.getItem("switchProfileOnboarding") === "provider";
   const [step, setStep] = useState(switchedIntoProvider ? 1 : 0);
   const [formData, setFormData] = useState({
     gender: "",
     city: "",
     accountType: "",
-    ...(switchedIntoProvider ? { email: localStorage.getItem("email") || "" } : {}),
+    ...(switchedIntoProvider
+      ? { email: localStorage.getItem("email") || "" }
+      : {}),
   });
 
   const getStepForKycLevel = (level) => {
@@ -33,7 +36,7 @@ export default function Form() {
       0: 1, // StepOne
       1: 3, // PersonalInfoForm
       2: 5, // FaceCapture
-      3: 7, // SkillsVerification
+      3: 7, // Congrats after the final required face capture
       // 5: 8, // UploadAutoMobile
       // 6: 9, // BankAccountForm
     };
@@ -44,6 +47,7 @@ export default function Form() {
   const handleNext = (data) => {
     setFormData((prev) => ({ ...prev, ...data }));
     setStep((prev) => {
+      if (data?.requiresOtp) return 2;
       if (data?.kycLevel !== undefined && data?.kycLevel !== null) {
         const mappedStep = getStepForKycLevel(data.kycLevel);
         if (mappedStep !== null) return mappedStep;
@@ -52,6 +56,17 @@ export default function Form() {
       if (prev === 1 && data?.skipOtp) return prev + 2;
       return prev + 1;
     });
+  };
+  const handleOtpVerified = () => {
+    if (formData.requiresOtp) {
+      handleNext({
+        kycLevel: formData.kycLevel,
+        email: formData.email,
+        requiresOtp: false,
+      });
+      return;
+    }
+    handleNext();
   };
   const handleBack = () => setStep((prev) => Math.max(prev - 1, 0));
 
@@ -76,12 +91,20 @@ export default function Form() {
   const forms = [
     <ConfirmKyc onNext={handleNext} />,
     <StepOne onNext={handleNext} email={formData.email} />, //KYC level 1
-    <StepTwo onNext={handleNext} email={formData.email} onBack={handleBack} />,
+    <StepTwo
+      onNext={handleOtpVerified}
+      email={formData.email}
+      onBack={handleBack}
+    />,
     <StepThree onNext={handleNext} onBack={handleBack} />,
-    <PersonalInfoForm onNext={handleNext} onBack={handleBack} data={formData} />, //KYC level 2
+    <PersonalInfoForm
+      onNext={handleNext}
+      onBack={handleBack}
+      data={formData}
+    />, //KYC level 2
     <FacialCapture onNext={handleNext} onBack={handleBack} data={formData} />, //KYC level 4
     <FaceCapture onNext={handleNext} onBack={handleBack} data={formData} />,
-    <SkillsVerification onNext={handleNext} onBack={handleBack} />, //KYC level 5
+    // <SkillsVerification onNext={handleNext} onBack={handleBack} />, //KYC level 5
     // <UploadAutoMobile onNext={handleNext} onBack={handleBack} />, //KYC level 6
     // <BankAccountForm onNext={handleNext} onBack={handleBack} />, //KYC level completed
     <Congrats onNext={handleNext} onBack={handleBack} />,

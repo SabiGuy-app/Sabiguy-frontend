@@ -21,11 +21,13 @@ import {
   Video,
   WashingMachine,
   X,
+  ShieldCheck,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../../stores/auth.store";
 // import { getAllProviders } from "../../../api/provider";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getAuthenticatedProfile, mergeProfilePreservingActiveRole } from "../../../api/auth";
 import {
   getCategoryDestination,
   useExploreCategories,
@@ -38,24 +40,40 @@ import new5 from "/new5.png";
 import new6 from "/new6.png";
 import new7 from "/new7.png";
 import new8 from "/new8.png";
+import new9 from "/new9.png";
+import new10 from "/new16.png";
+import new11 from "/new11.png";
+import new12 from "/new12.png";
+import new13 from "/new13.png";
+import new14 from "/new14.png";
+import new15 from "/new15.png";
 import DashboardTour from "../../../components/tour/DashboardTour";
 import NotificationTest from "../../../services/testNotify";
+import AccountSetupCarousel from "../../../components/provider-dashboard/AccountSetupCarousel";
+import BuyerIdentityPrompt from "../../../components/identity/BuyerIdentityPrompt";
+import { isBuyerIdentityComplete } from "../../../utils/buyerKycStatus";
 
 // Every service from /categories, each linking to its category page.
 // The category page then asks the backend which providers actually offer it.
-const buildSearchableTasks = (exploreCategories) => Array.from(
-  new Map(
-    exploreCategories
-      .flatMap((category) =>
-        (category.id === "transport" ? category.tasks : category.serviceNames)
-          .map((task) => ({ category, task })),
-      )
-      .map(({ category, task }) => {
-        const destination = getCategoryDestination(category, task);
-        return [destination, { label: task, category: category.title, destination }];
-      }),
-  ).values(),
-);
+const buildSearchableTasks = (exploreCategories) =>
+  Array.from(
+    new Map(
+      exploreCategories
+        .flatMap((category) =>
+          (category.id === "transport"
+            ? category.tasks
+            : category.serviceNames
+          ).map((task) => ({ category, task })),
+        )
+        .map(({ category, task }) => {
+          const destination = getCategoryDestination(category, task);
+          return [
+            destination,
+            { label: task, category: category.title, destination },
+          ];
+        }),
+    ).values(),
+  );
 
 const COLLAPSED_SUGGESTION_COUNT = 4;
 const CATEGORY_ICONS = {
@@ -83,11 +101,30 @@ export default function DashboardHome() {
   const hydrated = useAuthStore((state) => state.hydrated);
   // const { providers, setProviders } = useProviderStore();
   const [activeCategory, setActiveCategory] = useState(null);
+  const [showIdentityModal, setShowIdentityModal] = useState(false);
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!hydrated || !useAuthStore.getState().token) return;
+    let active = true;
+    getAuthenticatedProfile()
+      .then((freshProfile) => {
+        if (!active || freshProfile.role !== "buyer") return;
+        useAuthStore.getState().updateUser((currentUser) =>
+          mergeProfilePreservingActiveRole(currentUser, freshProfile, "buyer"),
+        );
+      })
+      .catch((error) => console.warn("Could not refresh buyer profile:", error));
+    return () => { active = false; };
+  }, [hydrated]);
   const { exploreCategories } = useExploreCategories();
-  const searchableTasks = useMemo(() => buildSearchableTasks(exploreCategories), [exploreCategories]);
-  const findCategory = (id) => exploreCategories.find((category) => category.id === id);
+  const searchableTasks = useMemo(
+    () => buildSearchableTasks(exploreCategories),
+    [exploreCategories],
+  );
+  const findCategory = (id) =>
+    exploreCategories.find((category) => category.id === id);
 
   const query = searchTerm.trim().toLowerCase();
   const matchingTasks = query
@@ -101,6 +138,25 @@ export default function DashboardHome() {
   const submitSearch = () => {
     if (query) navigate(providerSearchPath);
   };
+
+  const profile = user?.data || user?.user?.data || user?.user || user || {};
+  const identityComplete = isBuyerIdentityComplete(user);
+  const needsFaceCapture = profile.ninVerified === true && !identityComplete;
+  const setupCards = [
+    ...(!identityComplete
+      ? [
+          {
+            title: needsFaceCapture ? "Complete face capture" : "Verify your identity",
+            subtitle: needsFaceCapture
+              ? "Your NIN is verified. Capture your face to finish identity verification."
+              : "Add your NIN and a face photo so customers know they can trust you.",
+            action: needsFaceCapture ? "Capture face" : "Verify now",
+            icon: ShieldCheck,
+            onClick: () => setShowIdentityModal(true),
+          },
+        ]
+      : []),
+  ];
 
   if (!hydrated) {
     return (
@@ -134,35 +190,41 @@ export default function DashboardHome() {
       description: "Reliable welding for repairs and fabrication",
       image: new3,
       // bgColor: "#72280080",
-      destination: getCategoryDestination(findCategory("home-repair"), "Welder"),
+      destination: getCategoryDestination(
+        findCategory("home-repair"),
+        "Welder",
+      ),
     },
     {
       title: "Household Support",
       description: "Quick, dependable household assistance anytime.",
       image: new4,
-      bgColor: "#0054AE80",
+      // bgColor: "#0054AE80",
       destination: getCategoryDestination(findCategory("domestic")),
     },
     {
       title: "Towing & Roadside",
       description: "Fast help for breakdowns and emergencies",
       image: new5,
-      bgColor: "#B100004D",
+      // bgColor: "#B100004D",
       destination: getCategoryDestination(findCategory("automotive"), "Towing"),
     },
     {
       title: "Legal & Financial",
       description: "Expert guidance for legal and financial needs",
       image: new6,
-      bgColor: "#4800D94D",
+      // bgColor: "#4800D94D",
       comingSoon: true,
     },
     {
       title: "Plumbing",
       description: "Fast help for breakdowns and emergencies",
       image: new7,
-      bgColor: "#BF4A0B4D",
-      destination: getCategoryDestination(findCategory("home-repair"), "Plumber"),
+      // bgColor: "#BF4A0B4D",
+      destination: getCategoryDestination(
+        findCategory("home-repair"),
+        "Plumber",
+      ),
     },
     {
       title: "Digital Design",
@@ -170,6 +232,80 @@ export default function DashboardHome() {
       image: new8,
       bgColor: "#A30B4B4D",
       comingSoon: true,
+    },
+
+    {
+      title: "Carpentry",
+      description: "Expert woodwork tailored to your space and style.",
+      image: new9,
+      // bgColor: "#A30B4B4D",
+      destination: getCategoryDestination(
+        findCategory("home-repair"),
+        "Carpenter",
+      ),
+    },
+
+    {
+      title: "Barbing",
+      description: "Fresh cuts and clean fades to keep you looking sharp.",
+      image: new10,
+      // bgColor: "#A30B4B4D",
+      destination: getCategoryDestination(findCategory("beauty"), "Barbing"),
+    },
+
+    {
+      title: "Hair Dresser",
+      description: "Beautiful styles and expert hair care.",
+      image: new11,
+      // bgColor: "#A30B4B4D",
+      destination: getCategoryDestination(
+        findCategory("beauty"),
+        "Hair Dresser",
+      ),
+    },
+
+    {
+      title: "Fashion Designer",
+      description: "Custom designs and outfits tailored to your taste.",
+      image: new12,
+      // bgColor: "#A30B4B4D",
+      destination: getCategoryDestination(
+        findCategory("fashion"),
+        "Fashion Designer",
+      ),
+    },
+
+    {
+      title: "Makeup Artist",
+      description: "Flawless looks for every occasion.",
+      image: new13,
+      // bgColor: "#A30B4B4D",
+      destination: getCategoryDestination(
+        findCategory("beauty"),
+        "Makeup Artist",
+      ),
+    },
+
+    {
+      title: "Home Cleaning",
+      description: "Keep your space fresh, clean and tidy.",
+      image: new14,
+      // bgColor: "#A30B4B4D",
+      destination: getCategoryDestination(
+        findCategory("cleaning"),
+        "Home Cleaning",
+      ),
+    },
+
+    {
+      title: "Wash & Iron",
+      description: "Fresh, clean and neatly pressed clothes.",
+      image: new15,
+      // bgColor: "#A30B4B4D",
+      destination: getCategoryDestination(
+        findCategory("laundry"),
+        "Wash, Iron & Fold",
+      ),
     },
   ];
 
@@ -213,18 +349,32 @@ export default function DashboardHome() {
       searchPlaceholder="Search for anything"
     >
       <DashboardTour />
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between">
-        <div>
-          <h2 className="text-lg font-semibold mb-3">
-            {" "}
+      <div className="mb-5 mt-2 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <h2 className="mb-4 text-lg font-semibold">
             Welcome Back, {user?.data?.fullName?.split(" ")[0]} 👋
           </h2>
+          <h3 className="text-[20px] font-semibold">What do you need today?</h3>
+        </div>
+        <div className="w-full lg:max-w-xl">
+          <AccountSetupCarousel cards={setupCards} />
         </div>
       </div>
+      {showIdentityModal && (
+        <BuyerIdentityPrompt
+          onCancel={() => setShowIdentityModal(false)}
+          onComplete={() => setShowIdentityModal(false)}
+        />
+      )}
 
       {searchTerm.trim() && (
-        <section aria-label="Service search results" className="mb-6 mt-4 max-w-2xl">
-          <h3 className="mb-2 text-sm font-semibold text-[#231F20]">Services</h3>
+        <section
+          aria-label="Service search results"
+          className="mb-6 mt-4 max-w-2xl"
+        >
+          <h3 className="mb-2 text-sm font-semibold text-[#231F20]">
+            Services
+          </h3>
           {matchingTasks.length ? (
             <ul className="divide-y divide-gray-200 border-y border-gray-200">
               {(showAllSuggestions
@@ -235,17 +385,34 @@ export default function DashboardHome() {
                   <button
                     type="button"
                     onClick={() =>
-                      navigate(`/dashboard/search?q=${encodeURIComponent(task.label)}`)
+                      navigate(
+                        `/dashboard/search?q=${encodeURIComponent(task.label)}`,
+                      )
                     }
                     className="flex w-full items-center justify-between gap-4 py-3 text-left hover:text-[#005823] focus-visible:outline-2 focus-visible:outline-[#005823]"
                   >
-                    <span className="min-w-0"><span className="block text-sm font-medium">{task.label}</span><span className="block text-xs text-gray-500">{task.category}</span></span>
-                    <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">
+                        {task.label}
+                      </span>
+                      <span className="block text-xs text-gray-500">
+                        {task.category}
+                      </span>
+                    </span>
+                    <ArrowRight
+                      size={17}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
                   </button>
                 </li>
               ))}
             </ul>
-          ) : <p className="py-3 text-sm text-gray-500">No matching service found.</p>}
+          ) : (
+            <p className="py-3 text-sm text-gray-500">
+              No matching service found.
+            </p>
+          )}
           {matchingTasks.length > COLLAPSED_SUGGESTION_COUNT && (
             <button
               type="button"
@@ -263,7 +430,11 @@ export default function DashboardHome() {
             onClick={submitSearch}
             className="mt-4 flex w-full items-center gap-3 rounded-md border border-gray-200 bg-white px-3 py-3 text-left text-sm hover:border-[#005823] hover:text-[#005823] focus-visible:outline-2 focus-visible:outline-[#005823]"
           >
-            <Search size={17} className="shrink-0 text-[#005823]" aria-hidden="true" />
+            <Search
+              size={17}
+              className="shrink-0 text-[#005823]"
+              aria-hidden="true"
+            />
             <span className="min-w-0 flex-1 truncate">
               Search providers, businesses or products for “{searchTerm.trim()}”
             </span>
@@ -310,6 +481,7 @@ export default function DashboardHome() {
         <CategoryCarousel
           categories={categories}
           onCategoryClick={handleCategoryClick}
+          showTitle={false}
         />
       </div>
       {/* <div>
@@ -342,7 +514,9 @@ export default function DashboardHome() {
                 <span className="flex h-20 w-20 items-center justify-center rounded-full bg-[#F1F4F2] text-[#16804A] transition-colors group-hover:bg-[#E4F2E9] sm:h-24 sm:w-24">
                   <Grid2X2 size={40} strokeWidth={1.8} aria-hidden="true" />
                 </span>
-                <span className="text-sm font-semibold leading-snug text-[#231F20] sm:text-base">More</span>
+                <span className="text-sm font-semibold leading-snug text-[#231F20] sm:text-base">
+                  More
+                </span>
               </button>
             }
           </div>
@@ -364,7 +538,10 @@ export default function DashboardHome() {
               <div className="mb-5 flex items-start justify-between gap-4">
                 <div>
                   <p className="text-sm text-gray-500">Featured services</p>
-                  <h3 id="featured-services-title" className="mt-1 text-xl font-semibold text-[#231F20]">
+                  <h3
+                    id="featured-services-title"
+                    className="mt-1 text-xl font-semibold text-[#231F20]"
+                  >
                     {activeCategory.title}
                   </h3>
                 </div>
@@ -389,12 +566,18 @@ export default function DashboardHome() {
                     type="button"
                     onClick={() => {
                       setActiveCategory(null);
-                      navigate(`/dashboard/search?q=${encodeURIComponent(service)}`);
+                      navigate(
+                        `/dashboard/search?q=${encodeURIComponent(service)}`,
+                      );
                     }}
                     className="flex w-full items-center justify-between gap-4 py-3 text-left text-sm font-medium text-[#231F20] hover:text-[#005823] focus-visible:outline-2 focus-visible:outline-[#005823]"
                   >
                     {service}
-                    <ArrowRight size={17} className="shrink-0" aria-hidden="true" />
+                    <ArrowRight
+                      size={17}
+                      className="shrink-0"
+                      aria-hidden="true"
+                    />
                   </button>
                 ))}
               </div>

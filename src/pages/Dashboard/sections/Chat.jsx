@@ -46,15 +46,15 @@ export default function ChatPage() {
     });
 
     newSocket.on("connect", () => {
-      console.log("✅ Connected to chat server");
+      // console.log("✅ Connected to chat server");
     });
 
     newSocket.on("connected", (data) => {
-      console.log("✅ Server confirmed connection:", data);
+      // console.log("✅ Server confirmed connection:", data);
     });
 
     newSocket.on("new_message", (data) => {
-      console.log("📬 New message received:", data);
+      // console.log("📬 New message received:", data);
 
       if (selectedChat && data.bookingId === selectedChat.bookingId._id) {
         setMessages((prev) => [...prev, data.message]);
@@ -65,7 +65,7 @@ export default function ChatPage() {
     });
 
     newSocket.on("user_typing", (data) => {
-      console.log("⌨️ User typing:", data);
+      // console.log("⌨️ User typing:", data);
       setTypingStatus((prev) => ({
         ...prev,
         [data.bookingId]: {
@@ -86,7 +86,7 @@ export default function ChatPage() {
     });
 
     newSocket.on("message_read", (data) => {
-      console.log("✅ Message read:", data);
+      // console.log("✅ Message read:", data);
       setMessages((prev) =>
         prev.map((msg) =>
           msg._id === data.messageId ? { ...msg, read: true } : msg,
@@ -95,7 +95,7 @@ export default function ChatPage() {
     });
 
     newSocket.on("error", (error) => {
-      console.error("❌ Socket error:", error);
+      // console.error("❌ Socket error:", error);
     });
 
     setSocket(newSocket);

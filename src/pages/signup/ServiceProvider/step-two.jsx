@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
 import axios from "axios";
+import { useAuthStore } from "../../../stores/auth.store";
 
 export default function StepTwo({ onNext, email }) {
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
@@ -94,24 +95,31 @@ export default function StepTwo({ onNext, email }) {
       setLoading(true);
       setErrorMessage("");
 
-      // Retrieve token from localStorage (saved in StepOne)
-      const token = localStorage.getItem("token");
-      if (!token) {
-        setErrorMessage("No token found. Please register again.");
-        return;
-      }
-
       const response = await axios.post(
         `${import.meta.env.VITE_BASE_URL}/auth/email`,
         { otp: fullOtp },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
       );
 
       if (response.status === 200 || response.status === 201) {
+        const token =
+          response.data?.token ||
+          response.data?.data?.token ||
+          response.data?.accessToken ||
+          response.data?.data?.accessToken;
+        if (!token) {
+          setErrorMessage(
+            "Email verified, but no authentication token was returned. Please try again.",
+          );
+          return;
+        }
+        useAuthStore.getState().logout();
+        localStorage.removeItem("refreshToken");
+        if (token) {
+          localStorage.setItem("token", token);
+          useAuthStore.getState().setToken(token);
+        } else {
+          localStorage.removeItem("token");
+        }
         setSuccessMessage("Email verified successfully!");
         setTimeout(() => onNext(), 1000);
       } else {
@@ -133,20 +141,9 @@ export default function StepTwo({ onNext, email }) {
       setErrorMessage("");
       setSuccessMessage("");
 
-      const token = localStorage.getItem("token");
-      if (!token) {
-        setErrorMessage("No token found. Please register again.");
-        return;
-      }
-
       const response = await axios.post(
         `${import.meta.env.VITE_BASE_URL}/auth/resend-otp`,
         { email: email || google_email },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
       );
       if (response.status === 200 || response.status === 201) {
         setSuccessMessage("Verification code resent successfully!");

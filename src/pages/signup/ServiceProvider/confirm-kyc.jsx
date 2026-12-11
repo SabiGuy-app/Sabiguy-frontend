@@ -2,7 +2,7 @@ import AuthLayout from "./components/AuthLayout";
 import Navbar from "./components/Navbar";
 import Button from "./components/Button";
 import { FaChevronLeft } from "react-icons/fa";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useState } from "react";
 import axios from "axios";
@@ -10,6 +10,7 @@ import InputField from "./components/InputField";
 
 
 export default function ConfirmKyc({ onNext }) {
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -42,17 +43,44 @@ export default function ConfirmKyc({ onNext }) {
         if (token) {
           localStorage.setItem("token", token);
         }
-        if (response.data?.message === "This is a new customer") {
+        const kycCompleted =
+          response.data?.kycCompleted ??
+          response.data?.data?.kycCompleted;
+        if (kycCompleted) {
+          navigate("/login", {
+            replace: true,
+            state: {
+              successMessage: "Your KYC has been completed. You can now log in.",
+              email: email.trim(),
+            },
+          });
+          return;
+        }
+        const message =
+          response.data?.message ?? response.data?.data?.message;
+        const level =
+          response.data?.kycLevel ??
+          response.data?.data?.kycLevel ??
+          response.data?.level;
+        if (message === "This is a new customer") {
           if (onNext) {
             onNext({ kycLevel: 0, email: email.trim() });
           }
           setSuccessMessage("New customer detected. Redirecting...");
           return;
         }
-        const level =
-          response.data?.kycLevel ??
-          response.data?.data?.kycLevel ??
-          response.data?.level;
+        if (message === "OTP sent to provider email") {
+          if (level === undefined || level === null) {
+            setErrorMessage("KYC level was not included in the response.");
+            return;
+          }
+          onNext?.({
+            kycLevel: level,
+            email: email.trim(),
+            requiresOtp: true,
+          });
+          return;
+        }
         setKycLevel(level ?? null);
         setSuccessMessage("KYC level retrieved successfully!");
         if (onNext && level !== undefined && level !== null) {

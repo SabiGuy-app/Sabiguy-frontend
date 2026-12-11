@@ -19,11 +19,11 @@ export default function BookingSummaryScreen({
   const [openSuccessModal, setOpenSuccessModal] = useState(false);
 
   const handleConfirm = () => {
-    console.log({
-      ...bookingData,
-      paymentMethod,
-      additionalNotes,
-    });
+    // console.log({
+    //   ...bookingData,
+    //   paymentMethod,
+    //   additionalNotes,
+    // });
     // onConfirm();
     setOpenSuccessModal(true);
   };

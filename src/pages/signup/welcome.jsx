@@ -3,12 +3,8 @@ import SignupNavbar from "../../components/layouts/navbar";
 import { FaArrowRight, FaSearch, FaWrench } from "react-icons/fa";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { useState } from "react";
-import AccountTypeModal from "../../components/AccountTypeModal";
 
 export default function Welcome() {
-  const [isOpenModal, setIsOpenModal] = useState(false);
-
   return (
     <div className="h-screen">
       <SignupNavbar />
@@ -54,10 +50,8 @@ export default function Welcome() {
             </Link>
 
             {/* Card 2 */}
-            <div
-              onClick={() => setIsOpenModal(true)}
-              className="bg-white border-2 border-gray-400 rounded-xl shadow-lg p-6 transition hover:shadow-xl hover:border-[#FF791A] cursor-pointer text-center"
-            >
+            <Link to="/service-provider/signup" className="block w-full max-w-md">
+              <div className="bg-white border-2 border-gray-400 rounded-xl shadow-lg p-6 transition hover:shadow-xl hover:border-[#FF791A] cursor-pointer text-center">
               {/* Icon Circle */}
               <div className="w-16 h-16 mx-auto rounded-full bg-orange-100 flex items-center justify-center mb-4">
                 <FaWrench className="text-[#FF791A]" size={28} />
@@ -74,18 +68,8 @@ export default function Welcome() {
               {/* <p className="text-gray-600 text-sm">
                   Showcase your skills and get hired for jobs in your area.
                 </p> */}
-            </div>
-            <AccountTypeModal
-              isOpenModal={isOpenModal}
-              setIsOpenModal={setIsOpenModal}
-            />
-
-            {/* <Link
-              to="/service-provider/signup"
-              className="block w-full max-w-md"
-            >
-             
-            </Link> */}
+              </div>
+            </Link>
           </div>
 
           <div className="text-center text-sm mt-4 mb-5">

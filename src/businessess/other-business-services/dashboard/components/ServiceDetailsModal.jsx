@@ -146,10 +146,6 @@ export default function ServiceDetailsModal({
         <h2 className="pr-8 text-base font-semibold text-[#292929]">
           Service Details
         </h2>
-        <p className="mt-1 text-[10px] text-[#777777]">
-          This endpoint saves the service name and pricing. Duration and
-          included items are not saved by this endpoint.
-        </p>
 
         <div className="mt-5 space-y-4" aria-busy={isSaving}>
           <label className="block text-xs font-medium text-[#353535]">
@@ -301,8 +297,8 @@ export default function ServiceDetailsModal({
             Price (₦)
             <input
               required
-              min="0"
-              type="number"
+              type="text"
+              inputMode="decimal"
               value={draft.price}
               onChange={(event) =>
                 setDraft((current) => ({
