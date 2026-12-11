@@ -125,7 +125,7 @@ export default function DashboardHome() {
           {
             title: "Verify your identity",
             subtitle:
-              "Add your NIN and a face photo so customers know they can trust you.",
+              "Complete your profile with a photo and identity verification for safer, easier bookings.",
             action: "Verify now",
             icon: ShieldCheck,
             onClick: () => setShowIdentityModal(true),
