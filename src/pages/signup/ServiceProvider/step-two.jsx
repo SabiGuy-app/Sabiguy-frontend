@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
 import axios from "axios";
+import { useAuthStore } from "../../../stores/auth.store";
 
 export default function StepTwo({ onNext, email }) {
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
@@ -111,7 +112,14 @@ export default function StepTwo({ onNext, email }) {
           );
           return;
         }
-        localStorage.setItem("token", token);
+        useAuthStore.getState().logout();
+        localStorage.removeItem("refreshToken");
+        if (token) {
+          localStorage.setItem("token", token);
+          useAuthStore.getState().setToken(token);
+        } else {
+          localStorage.removeItem("token");
+        }
         setSuccessMessage("Email verified successfully!");
         setTimeout(() => onNext(), 1000);
       } else {
