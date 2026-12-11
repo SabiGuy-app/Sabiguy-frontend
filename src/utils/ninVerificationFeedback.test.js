@@ -7,7 +7,7 @@ const mismatch = (attemptsRemaining) => ({
     status: 422,
     data: {
       success: false,
-      message: "NIN details do not match your profile.",
+      message: "NIN details were saved, but the name does not match. Use the reverify NIN endpoint after correcting your profile name.",
       data: { reverifyAttemptsRemaining: attemptsRemaining },
     },
   },
