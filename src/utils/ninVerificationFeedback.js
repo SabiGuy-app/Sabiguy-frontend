@@ -1,11 +1,14 @@
 export function getNinVerificationFeedback(response, { reverify = false } = {}) {
   const result = response?.response?.data || response;
   const message = String(result?.message || "").toLowerCase();
+  const isNameMismatch =
+    message ===
+    "NIN details were saved, but the name does not match. use the reverify nin endpoint after correcting your profile name.";
   const attempts = result?.data?.reverifyAttemptsRemaining;
   const status = response?.response?.status ?? response?.status;
 
   if (result?.success === true && result?.data?.ninVerified === true) {
-    return { verified: true, message: "Your NIN is already verified. You can continue." };
+    return { verified: true, message: "Your NIN is verified. You can continue." };
   }
 
   if (/verification request has already been attempted/.test(message)) {
@@ -24,7 +27,7 @@ export function getNinVerificationFeedback(response, { reverify = false } = {}) 
     return { verified: false, reason: "support", canReverify: false, attemptsRemaining: 0, message: "You have no NIN re-verification attempts left. Please contact support for help." };
   }
 
-  if (status === 422 || Number.isInteger(attempts) || /name does not match|details do not match/.test(message)) {
+  if (isNameMismatch) {
     if (reverify) {
       const remaining = Number.isInteger(attempts)
         ? ` You have ${attempts} re-verification ${attempts === 1 ? "attempt" : "attempts"} left.`
@@ -48,16 +51,6 @@ export function getNinVerificationFeedback(response, { reverify = false } = {}) 
       message: `The name on your profile does not match your NIN record. Correct your profile name before re-verifying your NIN.${remaining}`,
       canReverify: true,
       attemptsRemaining: Number.isInteger(attempts) ? attempts : null,
-    };
-  }
-
-  if (/already saved/.test(message)) {
-    return {
-      verified: false,
-      reason: "saved_nin",
-      message: "Your NIN is already on file. Check your profile name, then use NIN re-verification.",
-      canReverify: true,
-      attemptsRemaining: null,
     };
   }
 
