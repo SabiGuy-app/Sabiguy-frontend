@@ -11,6 +11,7 @@ import { CheckCircle2 } from "lucide-react";
 import { getNinVerificationFeedback } from "../../../../utils/ninVerificationFeedback";
 import { getSavedNinReverificationFeedback } from "../../../../services/ninVerification";
 import NinNameCorrection from "../../../../components/identity/NinNameCorrection";
+import NinNameMismatchPrompt from "../../../../components/identity/NinNameMismatchPrompt";
 import NinSupportChat from "../../../../components/identity/NinSupportChat";
 
 export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
@@ -22,10 +23,13 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
   const [ninVerificationError, setNinVerificationError] = useState("");
   const [ninVerificationMessage, setNinVerificationMessage] = useState("");
   const [ninFeedback, setNinFeedback] = useState(null);
+  const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [correctingName, setCorrectingName] = useState(false);
+  const [profileName, setProfileName] = useState(data.fullName || "");
   const [supportOpen, setSupportOpen] = useState(false);
   const [supportRequired, setSupportRequired] = useState(false);
   const ninVerificationRef = useRef(null);
+  const formikRef = useRef(null);
 
   const token = localStorage.getItem("token");
 
@@ -49,6 +53,7 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
     setNinVerificationError("");
     setNinVerificationMessage("");
     setNinFeedback(null);
+    setShowNamePrompt(false);
     setCorrectingName(false);
     setSupportRequired(false);
     setFieldValue("nin", nin);
@@ -81,7 +86,8 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
 
         setNinVerificationError(feedback.message);
         setNinFeedback(feedback);
-        if (feedback.canReverify) { setNinVerificationError(""); setCorrectingName(true); }
+        if (feedback.reason === "name_mismatch") { setNinVerificationError(""); setShowNamePrompt(true); }
+        else if (feedback.canReverify) { setNinVerificationError(""); setCorrectingName(true); }
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -92,7 +98,8 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
         const feedback = getNinVerificationFeedback(error);
         setNinVerificationError(feedback.message);
         setNinFeedback(feedback);
-        if (feedback.canReverify) { setNinVerificationError(""); setCorrectingName(true); }
+        if (feedback.reason === "name_mismatch") { setNinVerificationError(""); setShowNamePrompt(true); }
+        else if (feedback.canReverify) { setNinVerificationError(""); setCorrectingName(true); }
       })
       .finally(() => {
         if (ninVerificationRef.current === controller) {
@@ -114,15 +121,17 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
       if (feedback.verified) {
         setNinVerified(true);
         setNinVerificationMessage(feedback.message);
+        setShowNamePrompt(false);
         setCorrectingName(false);
       } else {
         setNinVerificationError(feedback.message);
         if (feedback.reason === "support") {
           setSupportRequired(true);
+          setShowNamePrompt(false);
           setCorrectingName(false);
           setSupportOpen(true);
         }
-        if (feedback.reason === "name_mismatch") setCorrectingName(true);
+        if (feedback.reason === "name_mismatch") { setCorrectingName(false); setShowNamePrompt(true); }
         if (feedback.reason === "missing_nin") setCorrectingName(false);
       }
     } finally {
@@ -131,6 +140,16 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
         setVerifyingNin(false);
       }
     }
+  };
+
+  const skipNinForNow = () => {
+    formikRef.current?.setFieldValue("nin", "");
+    setShowNamePrompt(false);
+    setCorrectingName(false);
+    setNinVerified(false);
+    setNinFeedback(null);
+    setNinVerificationError("");
+    setNinVerificationMessage("");
   };
 
   const handleSubmit = async (values) => {
@@ -152,7 +171,6 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
           gender: values.gender,
           city: values.city,
           address: values.address,
-          ...(values.nin && ninVerified ? { nin: values.nin } : {}),
         },
         token
           ? {
@@ -169,7 +187,7 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
           step: "personal_info",
         });
         setSuccessMessage("Personal information saved successfully!");
-        onNext({ ...values, ninVerified });
+        onNext({ ...values, fullName: profileName, ninVerified });
       } else {
         setErrorMessage("Failed to save your details. Please try again.");
       }
@@ -223,6 +241,7 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
           </p>
 
           <Formik
+            innerRef={formikRef}
             initialValues={{
               gender: data.gender || "",
               city: data.city || "",
@@ -333,7 +352,7 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
                       </p>
                     )}
                     {ninFeedback?.canReverify && !supportRequired && (
-                      <button type="button" onClick={() => setCorrectingName(true)} className="mt-2 text-sm font-semibold text-[#005823] underline underline-offset-2">Correct profile name</button>
+                      <button type="button" onClick={() => ninFeedback.reason === "name_mismatch" ? setShowNamePrompt(true) : setCorrectingName(true)} className="mt-2 text-sm font-semibold text-[#005823] underline underline-offset-2">Correct profile name</button>
                     )}
                     {(supportRequired || ninFeedback?.reason === "support") && <button type="button" onClick={() => setSupportOpen(true)} className="mt-2 block text-sm font-semibold text-[#005823] underline underline-offset-2">Chat with support</button>}
 
@@ -379,14 +398,27 @@ export default function PersonalInfoForm({ onBack, onNext, data = {} }) {
           </Formik>
         </div>
       </Motion.div>
+      {showNamePrompt && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/60 p-4">
+          <div role="dialog" aria-modal="true" aria-label="NIN name mismatch" className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
+            <NinNameMismatchPrompt
+              onContinue={() => { setShowNamePrompt(false); setCorrectingName(true); setNinVerificationError(""); }}
+              onNotNow={skipNinForNow}
+            />
+          </div>
+        </div>
+      )}
       {correctingName && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/60 p-4">
           <div role="dialog" aria-modal="true" aria-label="Correct your profile name" className="w-full max-w-md rounded-lg bg-white p-5 shadow-xl">
             <NinNameCorrection
               accountType="provider"
+              onboarding
+              initialName={profileName}
               attemptsRemaining={ninFeedback?.attemptsRemaining}
               loading={verifyingNin}
               onBack={() => setCorrectingName(false)}
+              onNameSaved={setProfileName}
               onReverify={reverifyNin}
             />
             {ninVerificationError && <p role="alert" className="mt-2 text-sm text-red-600">{ninVerificationError}</p>}

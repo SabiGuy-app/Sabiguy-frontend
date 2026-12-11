@@ -19,7 +19,8 @@ export default function AccountSetupCarousel({ cards }) {
 
   if (cards.length === 0) return null;
 
-  const card = cards[activeIndex];
+  const displayedIndex = Math.min(activeIndex, cards.length - 1);
+  const card = cards[displayedIndex];
   const Icon = card.icon;
 
   const showPrevious = () =>
@@ -81,7 +82,7 @@ export default function AccountSetupCarousel({ cards }) {
               aria-current={index === activeIndex ? "true" : undefined}
               onClick={() => setActiveIndex(index)}
               className={`h-2 rounded-full transition-all ${
-                index === activeIndex ? "w-6 bg-white" : "w-2 bg-white/50"
+                index === displayedIndex ? "w-6 bg-white" : "w-2 bg-white/50"
               }`}
             />
           ))}

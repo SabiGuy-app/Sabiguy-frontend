@@ -57,6 +57,7 @@ export default function FaceCapture({
       state.user?.email,
   );
   const email = [
+    data.email,
     authEmail,
     localStorage.getItem("email"),
     localStorage.getItem("google-email"),
