@@ -1,6 +1,9 @@
 export function getNinVerificationFeedback(response, { reverify = false } = {}) {
   const result = response?.response?.data || response;
   const message = String(result?.message || "").toLowerCase();
+  const isNameMismatch =
+    message ===
+    "NIN details were saved, but the name does not match. use the reverify nin endpoint after correcting your profile name.";
   const attempts = result?.data?.reverifyAttemptsRemaining;
   const status = response?.response?.status ?? response?.status;
   const invalidNin = /(?:invalid|incorrect) nin|nin(?: number)? (?:is )?(?:invalid|incorrect|not found|does not exist|doesn't exist|does not match any record)|no (?:matching|valid) nin|could not find (?:the |your )?nin/.test(message);
@@ -9,7 +12,7 @@ export function getNinVerificationFeedback(response, { reverify = false } = {}) 
     : /nin details were saved.*name does not match|name on your profile does not match your nin/.test(message);
 
   if (result?.success === true && result?.data?.ninVerified === true) {
-    return { verified: true, message: "Your NIN is already verified. You can continue." };
+    return { verified: true, message: "Your NIN is verified. You can continue." };
   }
 
   if (/verification request has already been attempted/.test(message)) {
@@ -61,16 +64,6 @@ export function getNinVerificationFeedback(response, { reverify = false } = {}) 
       message: `The name on your profile does not match your NIN record. Correct your profile name before re-verifying your NIN.${remaining}`,
       canReverify: true,
       attemptsRemaining: Number.isInteger(attempts) ? attempts : null,
-    };
-  }
-
-  if (/already saved/.test(message)) {
-    return {
-      verified: false,
-      reason: "saved_nin",
-      message: "Your NIN is already on file. Check your profile name, then use NIN re-verification.",
-      canReverify: true,
-      attemptsRemaining: null,
     };
   }
 
