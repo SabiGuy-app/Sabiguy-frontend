@@ -259,7 +259,7 @@ export default function ProviderProfilePage() {
             )
           )}
           {activeTab === "service" && (
-            <ProviderServiceProfileTab profile={profile} />
+            <ProviderServiceProfileTab profile={profile} focusSection={location.state?.focusSection} />
           )}
           {activeTab === "preferences" && <SettingsTab profile={profile} />}
           {/* {activeTab === "referrals" && <ReferralsTab profile={profile} />} */}

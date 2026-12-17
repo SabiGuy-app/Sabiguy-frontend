@@ -18,8 +18,7 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
   const initialNin = String(profile.nin || "")
     .replace(/\D/g, "")
     .slice(0, NIN_LENGTH);
-  const hasVerifiedNin =
-    profile.ninVerified === true && /^\d{11}$/.test(initialNin);
+  const hasVerifiedNin = profile.ninVerified === true;
   const [nin, setNin] = useState(initialNin);
   const [ninVerified, setNinVerified] = useState(hasVerifiedNin);
   const [stage, setStage] = useState(hasVerifiedNin ? "face" : "nin");
@@ -38,6 +37,21 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
     },
     [],
   );
+
+  const markNinVerified = (value) => {
+    setNinVerified(true);
+    useAuthStore.getState().updateUser((currentUser) => {
+      if (!currentUser) return currentUser;
+      const verifiedProfile = { ninVerified: true, ...(value ? { nin: value } : {}) };
+      if (currentUser.data) {
+        return { ...currentUser, data: { ...currentUser.data, ...verifiedProfile } };
+      }
+      if (currentUser.user) {
+        return { ...currentUser, user: { ...currentUser.user, ...verifiedProfile } };
+      }
+      return { ...currentUser, ...verifiedProfile };
+    });
+  };
 
   const verifyNin = async (value) => {
     if (value.length !== NIN_LENGTH) return;
@@ -64,7 +78,7 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
         return;
       }
 
-      setNinVerified(true);
+      markNinVerified(value);
       setStage("face");
     } catch (error) {
       if (controller.signal.aborted) return;
@@ -92,7 +106,7 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
       if (controller.signal.aborted) return;
       if (feedback.verified) {
         setNinFeedback(null);
-        setNinVerified(true);
+        markNinVerified(nin);
         setStage("face");
       } else {
         setNinFeedback(feedback);
@@ -132,11 +146,11 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
   };
 
   const saveBuyerProfile = async (facialCapture) => {
-    if (!ninVerified || nin.length !== NIN_LENGTH) {
+    if (!ninVerified) {
       throw new Error("Verify your NIN before saving your facial capture.");
     }
 
-    const response = await updateUserProfile({ nin, facialCapture });
+    const response = await updateUserProfile({ facialCapture });
     if (response?.success === false) {
       throw new Error(response.message || "Unable to save your profile.");
     }
@@ -179,8 +193,8 @@ export default function BuyerIdentityPrompt({ onComplete, onCancel }) {
           NIN verified
         </p>
         <FaceCapture
-          data={{}}
-          onBack={() => setStage("nin")}
+          data={{ email: profile.email }}
+          onBack={() => initialNin ? setStage("nin") : onCancel()}
           onNext={onComplete}
           onSaveCapture={saveBuyerProfile}
         />

@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import distance from "/distance.png";
 import { useState } from "react";
+import PackagePhoto from "./PackagePhoto";
 
 export default function AlertsCard({
   alert,
@@ -139,6 +140,7 @@ export default function AlertsCard({
                   </div>
                 </div>
               </div>
+              <PackagePhoto booking={alert} />
             </div>
 
             <div className="w-full rounded-2xl border border-green-100 bg-linear-to-br from-[#F8FCF9] to-white p-4 shadow-sm lg:w-1/4 lg:min-w-65">

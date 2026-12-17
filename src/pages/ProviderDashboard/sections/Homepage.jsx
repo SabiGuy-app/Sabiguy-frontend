@@ -306,12 +306,28 @@ export default function ProviderDashboard() {
     );
   }
 
-  const Job = user?.data?.job;
   const totalRevenue = dashboardData?.totalEarnings || 0;
   const activeJobs = dashboardData?.activeBookings || 0;
   const completedJobs = dashboardData?.completedBookings || 0;
   const needsNinVerification = (user?.data || user?.user || user)?.ninVerified !== true;
   const providerServices = user?.data?.service || user?.data?.services || [];
+  const providerJobs = Array.isArray(user?.data?.job) ? user.data.job : [];
+  const isTransportProvider = providerJobs.some((job) => /transport|logistics/i.test(job?.service || "")) ||
+    /transport|logistics/i.test(user?.data?.workCategory || "");
+  const needsTransportRole = isTransportProvider && !providerJobs.some((job) =>
+    /transport|logistics/i.test(job?.service || "") &&
+    ["car_driver", "motorbike_rider"].includes(job?.title),
+  );
+  const transportJob = providerJobs.find((job) => /transport|logistics/i.test(job?.service || ""));
+  const requiredVehicleFields = transportJob?.title === "motorbike_rider"
+    ? ["vehicleRegNo"]
+    : ["driverLicenseNumber", "vehicleName", "vehicleProductionYear", "vehicleRegNo"];
+  const needsVehicleDetails = isTransportProvider && (
+    needsTransportRole ||
+    requiredVehicleFields
+      .some((field) => !String(user?.data?.[field] || "").trim()) ||
+    (user?.data?.workVisuals?.[0]?.pictures?.length || 0) < 2
+  );
   const setupCards = [
     ...(needsNinVerification
       ? [
@@ -324,7 +340,20 @@ export default function ProviderDashboard() {
           },
         ]
       : []),
-    ...(Array.isArray(providerServices) && providerServices.length === 0
+    ...(needsVehicleDetails
+      ? [
+          {
+            title: "Complete your transport profile",
+            subtitle: "Choose your driver role and add your licence, vehicle details and photos.",
+            action: "Complete profile",
+            icon: BriefcaseBusiness,
+            onClick: () => navigate("/dashboard/provider/settings", {
+              state: { activeTab: "service", focusSection: needsTransportRole ? "role" : "vehicle" },
+            }),
+          },
+        ]
+      : []),
+    ...(!isTransportProvider && Array.isArray(providerServices) && providerServices.length === 0
       ? [
           {
             title: "Add your services",
