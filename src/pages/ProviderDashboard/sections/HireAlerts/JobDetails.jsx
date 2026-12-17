@@ -15,6 +15,7 @@ import { useState } from "react";
 import { canMessage } from "../../../../utils/chat.utils";
 import { useCallContext } from "../../../../components/shared/CallContext";
 import CancelBookingButton from "../../../../components/CancelBookingButton";
+import PackagePhoto from "../../../../components/provider-dashboard/PackagePhoto";
 
 export default function JobDetailsModal({
   isOpen,
@@ -181,6 +182,7 @@ export default function JobDetailsModal({
 
           {/* Content */}
           <div className="space-y-6 p-4 sm:p-6">
+            <PackagePhoto booking={job} />
             {/* Service Title */}
             <div>
               <h3 className="mb-4 break-words text-base font-semibold sm:text-lg">
