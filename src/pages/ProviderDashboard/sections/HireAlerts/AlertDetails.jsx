@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Calendar, MapPin, ChevronLeft, Star, Settings, Copy, Check } from "lucide-react";
 import { acceptBookings } from "../../../../api/bookings";
+import PackagePhoto from "../../../../components/provider-dashboard/PackagePhoto";
 
 export default function AlertDetailsModal({ isOpen, onClose, alert: alertData, onAcceptSuccess }) {
   const [accepting, setAccepting] = useState(false);
@@ -14,8 +15,6 @@ export default function AlertDetailsModal({ isOpen, onClose, alert: alertData, o
   };
 
   if (!isOpen) return null;
-
-  console.log("📋 Alert details:", alert);
 
   const handleAcceptBooking = async () => {
     try {
@@ -83,20 +82,20 @@ export default function AlertDetailsModal({ isOpen, onClose, alert: alertData, o
 
             {/* Service Title */}
             <div>
-              <h3 className="text-lg font-semibold mb-4">{alert.title}</h3>
+              <h3 className="text-lg font-semibold mb-4">{alertData.title}</h3>
 
               {/* Provider Info */}
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
                   <img
-                    src={alert.providerImage || "/avatar.png"}
-                    alt={alert.providerName || "Provider"}
+                    src={alertData.providerImage || "/avatar.png"}
+                    alt={alertData.providerName || "Provider"}
                     className="w-16 h-16 rounded-full object-cover"
                   />
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-base">
-                        {alert?.subCategory}
+                        {alertData?.subCategory}
                       </span>
                     </div>
                     <div className="flex items-center gap-1 text-sm">
@@ -105,14 +104,14 @@ export default function AlertDetailsModal({ isOpen, onClose, alert: alertData, o
                     </div>
                     <div className="flex items-center gap-1 text-sm">
                       <MapPin className="w-4 h-4" />
-                      <span className="font-medium">{alert.location}</span>
+                      <span className="font-medium">{alertData.location}</span>
                     </div>
                   </div>
                 </div>
 
                 {/* Status Badge */}
                 <span className="px-3 py-1 bg-green-100 text-green-700 text-sm font-medium rounded-full border border-green-200">
-                  {alert.status}
+                  {alertData.status}
                 </span>
               </div>
 
@@ -183,7 +182,7 @@ export default function AlertDetailsModal({ isOpen, onClose, alert: alertData, o
                   <div className="flex gap-2">
                     <p className="text-sm font-medium text-gray-700">Service Type:</p>
                     <p className="text-sm font-bold text-gray-600">
-                      {alert.originalData?.serviceType?.toUpperCase() || "N/A"}
+                      {alertData.originalData?.serviceType?.toUpperCase() || "N/A"}
                     </p>
                   </div>
                 </div>
@@ -194,7 +193,7 @@ export default function AlertDetailsModal({ isOpen, onClose, alert: alertData, o
                   <div className="flex gap-2">
                     <p className="text-sm font-medium text-gray-700">Schedule Type:</p>
                     <p className="text-sm font-bold text-gray-600">
-                      {alert.originalData?.scheduleType?.toUpperCase() || "N/A"}
+                      {alertData.originalData?.scheduleType?.toUpperCase() || "N/A"}
                     </p>
                   </div>
                 </div>
@@ -205,19 +204,19 @@ export default function AlertDetailsModal({ isOpen, onClose, alert: alertData, o
                   <div>
                     <p className="text-sm font-medium text-gray-700">Pickup Location:</p>
                     <p className="text-sm font-bold text-gray-600">
-                      {alert.location?.toUpperCase() || "N/A"}
+                      {alertData.location?.toUpperCase() || "N/A"}
                     </p>
                   </div>
                 </div>
 
                 {/* Dropoff Location */}
-                {alert.originalData?.dropoffLocation?.address && (
+                {alertData.originalData?.dropoffLocation?.address && (
                   <div className="flex items-start gap-3">
                     <MapPin className="w-5 h-5 text-red-500 mt-0.5" />
                     <div>
                       <p className="text-sm font-medium text-gray-700">Dropoff Location:</p>
                       <p className="text-sm font-bold text-gray-600">
-                        {alert.originalData.dropoffLocation.address.toUpperCase()}
+                        {alertData.originalData.dropoffLocation.address.toUpperCase()}
                       </p>
                     </div>
                   </div>
@@ -243,9 +242,9 @@ export default function AlertDetailsModal({ isOpen, onClose, alert: alertData, o
                     <p className="text-sm font-semibold text-[#2D6A3E]">
                       ₦
                       {(
-                        alert.originalData?.totalAmount ||
-                        alert.originalData?.budget ||
-                        alert.price ||
+                        alertData.originalData?.totalAmount ||
+                        alertData.originalData?.budget ||
+                        alertData.price ||
                         0
                       ).toLocaleString()}
                     </p>
@@ -255,27 +254,23 @@ export default function AlertDetailsModal({ isOpen, onClose, alert: alertData, o
             </div>
 
             {/* Project Description */}
-            {alert.originalData?.description && (
+            {alertData.originalData?.description && (
               <div>
                 <h4 className="font-semibold mb-3">Project Description</h4>
                 <p className="text-sm text-gray-700 leading-relaxed">
-                  {alert.originalData.description}
+                  {alertData.originalData.description}
                 </p>
               </div>
             )}
 
-            {/* Attached Photos Section */}
-            <div>
-              <h3 className="font-semibold mb-3">Attached photos</h3>
-              <p className="text-sm text-gray-500">No photos attached</p>
-            </div>
+            <PackagePhoto booking={alertData} />
 
             {/* Additional Notes */}
             <div>
               <h4 className="font-semibold mb-3">Additional notes</h4>
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                 <p className="text-sm text-gray-600">
-                  {alert.originalData?.notes || "No additional notes"}
+                  {alertData.originalData?.notes || "No additional notes"}
                 </p>
               </div>
             </div>

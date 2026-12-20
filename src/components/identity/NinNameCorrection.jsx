@@ -11,7 +11,7 @@ const readProfileName = (profile) => {
   return normalizeName(details?.fullName);
 };
 
-export default function NinNameCorrection({ initialName = "", accountType = "buyer", attemptsRemaining, onReverify, onBack, onSupport, loading }) {
+export default function NinNameCorrection({ initialName = "", accountType = "buyer", onboarding = false, attemptsRemaining, onReverify, onBack, onSupport, onNameSaved, loading }) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -34,11 +34,12 @@ export default function NinNameCorrection({ initialName = "", accountType = "buy
       setLastName(rest.join(" "));
     };
     applyName(initialName);
+    if (onboarding) return () => { active = false; };
     getAuthenticatedProfile()
       .then((profile) => applyName(readProfileName(profile) || initialName))
       .catch(() => {});
     return () => { active = false; };
-  }, [accountType, initialName]);
+  }, [accountType, initialName, onboarding]);
 
   const saveName = async (event) => {
     event.preventDefault();
@@ -53,20 +54,26 @@ export default function NinNameCorrection({ initialName = "", accountType = "buy
       const saveProfile = accountType === "provider" ? updateProviderProfileDetails : updateUserProfile;
       const response = await saveProfile({ fullName });
       if (response?.success === false) throw new Error(response.message || "Could not update your name.");
-      const profile = await getAuthenticatedProfile();
-      const persistedName = readProfileName(profile);
-      if (persistedName.toLowerCase() !== fullName.toLowerCase()) {
-        throw new Error("Your name change could not be confirmed. Please try again or contact support.");
+      let persistedName = fullName;
+      if (!onboarding) {
+        const profile = await getAuthenticatedProfile();
+        persistedName = readProfileName(profile);
+        if (persistedName.toLowerCase() !== fullName.toLowerCase()) {
+          throw new Error("Your name change could not be confirmed. Please try again or contact support.");
+        }
       }
-      useAuthStore.getState().updateUser((current) => {
-        if (!current) return current;
-        const updated = { fullName: persistedName, ...(accountType === "provider" ? { ninVerified: false } : {}) };
-        return current.data
-          ? { ...current, data: { ...current.data, ...updated } }
-          : current.user
-            ? { ...current, user: { ...current.user, ...updated } }
-            : { ...current, ...updated };
-      });
+      if (!onboarding) {
+        useAuthStore.getState().updateUser((current) => {
+          if (!current) return current;
+          const updated = { fullName: persistedName, ...(accountType === "provider" ? { ninVerified: false } : {}) };
+          return current.data
+            ? { ...current, data: { ...current.data, ...updated } }
+            : current.user
+              ? { ...current, user: { ...current.user, ...updated } }
+              : { ...current, ...updated };
+        });
+      }
+      onNameSaved?.(persistedName);
       setSaved(true);
     } catch (saveError) {
       setError(saveError?.response?.data?.message || saveError.message || "Could not update your name. Please try again.");

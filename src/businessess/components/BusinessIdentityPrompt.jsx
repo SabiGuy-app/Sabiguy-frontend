@@ -3,6 +3,7 @@ import { CheckCircle2, X } from "lucide-react";
 import api from "../../api/axios";
 import { getSavedNinReverificationFeedback } from "../../services/ninVerification";
 import NinNameCorrection from "../../components/identity/NinNameCorrection";
+import NinNameMismatchPrompt from "../../components/identity/NinNameMismatchPrompt";
 import NinSupportChat from "../../components/identity/NinSupportChat";
 import { getBusinessProfile } from "../../api/auth";
 import FaceCapture from "../../components/identity/FaceCapture";
@@ -40,7 +41,8 @@ export default function BusinessIdentityPrompt({ business, onClose, onComplete }
       if (!feedback.verified) {
         setError(feedback.message);
         setNinFeedback(feedback);
-        if (feedback.canReverify) { setError(""); setStage("name"); }
+        if (feedback.reason === "name_mismatch") { setError(""); setStage("name_prompt"); }
+        else if (feedback.canReverify) { setError(""); setStage("name"); }
         return;
       }
       ninVerified = true;
@@ -71,7 +73,8 @@ export default function BusinessIdentityPrompt({ business, onClose, onComplete }
           ? requestError?.response?.data?.message || requestError.message || "We couldn't save your business details. Please try again."
           : feedback.message);
         if (!ninVerified) setNinFeedback(feedback);
-        if (!ninVerified && feedback.canReverify) { setError(""); setStage("name"); }
+        if (!ninVerified && feedback.reason === "name_mismatch") { setError(""); setStage("name_prompt"); }
+        else if (!ninVerified && feedback.canReverify) { setError(""); setStage("name"); }
       }
     } finally {
       if (requestRef.current === controller) {
@@ -165,7 +168,11 @@ export default function BusinessIdentityPrompt({ business, onClose, onComplete }
           </div>
           <button type="button" onClick={onClose} aria-label="Close identity verification" className="rounded p-1 text-gray-500 hover:bg-gray-100"><X size={18} /></button>
         </div>
-        {stage === "name" ? (
+        {stage === "name_prompt" ? (
+          <div className="mt-5">
+            <NinNameMismatchPrompt business onContinue={() => setStage("name")} onNotNow={onClose} />
+          </div>
+        ) : stage === "name" ? (
           <div className="mt-5">
             <NinNameCorrection
               accountType="business"
@@ -197,7 +204,7 @@ export default function BusinessIdentityPrompt({ business, onClose, onComplete }
           <span>{nin.length}/{NIN_LENGTH}</span>
         </div>
         {error && <p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}
-        {ninFeedback?.canReverify && !supportRequired && <button type="button" onClick={() => setStage("name")} className="mt-2 text-sm font-semibold text-[#005823] underline underline-offset-2">Get help with profile name</button>}
+        {ninFeedback?.canReverify && !supportRequired && <button type="button" onClick={() => setStage(ninFeedback.reason === "name_mismatch" ? "name_prompt" : "name")} className="mt-2 text-sm font-semibold text-[#005823] underline underline-offset-2">Get help with profile name</button>}
         {(supportRequired || ninFeedback?.reason === "support") && <button type="button" onClick={() => setSupportOpen(true)} className="mt-2 block text-sm font-semibold text-[#005823] underline underline-offset-2">Chat with support</button>}
         <button type="button" onClick={() => setStage("face")} disabled={!verified || verifying} className="mt-5 w-full rounded-md bg-[#005823] px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-300">
           Continue to face capture

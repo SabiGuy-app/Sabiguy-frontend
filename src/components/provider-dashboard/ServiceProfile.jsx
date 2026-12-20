@@ -10,6 +10,7 @@ import {
   Trash2,
 } from "lucide-react";
 import AddService from "../../pages/signup/ServiceProvider/AccountSetup/SkillsSection/AddService";
+import { vehicleTypes } from "../../pages/signup/ServiceProvider/AccountSetup/SkillsSection/jobData";
 import { useEffect, useRef, useState } from "react";
 import {
   updateProviderServiceDetails,
@@ -22,6 +23,13 @@ import UploadBox from "../uploadBox";
 import { useAuthStore } from "../../stores/auth.store";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const isTransportCategory = (category) =>
+  /transport|logistics/i.test(
+    typeof category === "string"
+      ? category
+      : `${category?.slug || ""} ${category?.name || category?.label || ""}`,
+  );
+const isTransportRole = (title) => vehicleTypes.some((role) => role.value === title);
 
 const SERVICE_LOCATIONS = [
   {
@@ -85,23 +93,41 @@ const formatPrice = (value) =>
 export default function ProviderServiceProfileTab({
   profile,
   onProfileUpdate,
+  focusSection,
 }) {
   const { user, updateUser } = useAuthStore();
   const [addService, setAddService] = useState(false);
   const [editingService, setEditingService] = useState(null);
   const [isSavingService, setIsSavingService] = useState(false);
 
-  // --- Provider's Info State ---
-  // const [vehicleInfo, setVehicleInfo] = useState({
-  //   driverLicenseNumber:
-  //     profile?.driverLicenseNumber || user?.data?.driverLicenseNumber || "",
-  //   vehicleName: profile?.vehicleName || user?.data?.vehicleName || "",
-  //   vehicleProductionYear:
-  //     profile?.vehicleProductionYear || user?.data?.vehicleProductionYear || "",
-  //   vehicleColor: profile?.vehicleColor || user?.data?.vehicleColor || "",
-  //   vehicleRegNo: profile?.vehicleRegNo || user?.data?.vehicleRegNo || "",
-  // });
-  // const [isSavingVehicle, setIsSavingVehicle] = useState(false);
+  const [vehicleInfo, setVehicleInfo] = useState({
+    driverLicenseNumber: profile?.driverLicenseNumber || user?.data?.driverLicenseNumber || "",
+    vehicleName: profile?.vehicleName || user?.data?.vehicleName || "",
+    vehicleProductionYear: profile?.vehicleProductionYear || user?.data?.vehicleProductionYear || "",
+    vehicleColor: profile?.vehicleColor || user?.data?.vehicleColor || "",
+    vehicleRegNo: profile?.vehicleRegNo || user?.data?.vehicleRegNo || "",
+  });
+  const [isSavingVehicle, setIsSavingVehicle] = useState(false);
+  const [vehicleInfoDirty, setVehicleInfoDirty] = useState(false);
+  const vehicleSectionRef = useRef(null);
+
+  useEffect(() => {
+    if (vehicleInfoDirty) return;
+    setVehicleInfo({
+      driverLicenseNumber: user?.data?.driverLicenseNumber || "",
+      vehicleName: user?.data?.vehicleName || "",
+      vehicleProductionYear: user?.data?.vehicleProductionYear || "",
+      vehicleColor: user?.data?.vehicleColor || "",
+      vehicleRegNo: user?.data?.vehicleRegNo || "",
+    });
+  }, [
+    user?.data?.driverLicenseNumber,
+    user?.data?.vehicleName,
+    user?.data?.vehicleProductionYear,
+    user?.data?.vehicleColor,
+    user?.data?.vehicleRegNo,
+    vehicleInfoDirty,
+  ]);
 
   // Real services from user data (populated during signup via POST /provider/job-service)
   const [services, setServices] = useState(() => {
@@ -148,43 +174,56 @@ export default function ProviderServiceProfileTab({
     }
   };
 
-  // const handleSaveVehicleInfo = async () => {
-  //   setIsSavingVehicle(true);
-  //   try {
-  //     const currentJob = user?.data?.job || [];
-  //     const currentService = user?.data?.service || [];
+  const handleSaveVehicleInfo = async () => {
+    if (!isTransportRole(jobInfo.subCategory)) {
+      toast.error("Select Car Driver or Motorbike Rider before saving your vehicle details.");
+      return;
+    }
+    const requiredFields = jobInfo.subCategory === "car_driver"
+      ? ["driverLicenseNumber", "vehicleName", "vehicleProductionYear", "vehicleRegNo"]
+      : ["vehicleRegNo"];
+    if (requiredFields.some((field) => !String(vehicleInfo[field]).trim())) {
+      toast.error("Complete the required vehicle details before saving.");
+      return;
+    }
 
-  //     await api.post("/provider/job-service", {
-  //       job: currentJob,
-  //       service: currentService,
-  //       driverLicenseNumber: vehicleInfo.driverLicenseNumber,
-  //       vehicleName: vehicleInfo.vehicleName,
-  //       vehicleProductionYear: vehicleInfo.vehicleProductionYear,
-  //       vehicleColor: vehicleInfo.vehicleColor,
-  //       vehicleRegNo: vehicleInfo.vehicleRegNo,
-  //     });
+    const currentJobs = user?.data?.job || [];
+    if (!isTransportCategory(currentJobs[0]?.service)) {
+      toast.error("Save Transport & Logistics as your work category first.");
+      return;
+    }
 
-  //     updateUser({
-  //       data: {
-  //         ...user.data,
-  //         ...vehicleInfo,
-  //       },
-  //     });
+    setIsSavingVehicle(true);
+    try {
+      const updatedJobs = currentJobs.map((job) =>
+        isTransportCategory(job?.service)
+          ? { ...job, title: jobInfo.subCategory }
+          : job,
+      );
+      const details = Object.fromEntries(
+        Object.entries(vehicleInfo).map(([key, value]) => [key, String(value).trim()]),
+      );
+      await api.post("/provider/job-service", {
+        job: updatedJobs,
+        service: user?.data?.service || [],
+        ...details,
+      });
+      updateUser({ data: { ...user.data, ...details, job: updatedJobs } });
+      setJobInfoDirty(false);
+      setVehicleInfoDirty(false);
+      toast.success("Driver and vehicle details saved");
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Failed to save vehicle details");
+    } finally {
+      setIsSavingVehicle(false);
+    }
+  };
 
-  //     toast.success("Vehicle details updated!");
-  //   } catch (error) {
-  //     toast.error(
-  //       error?.response?.data?.message || "Failed to update vehicle details",
-  //     );
-  //   } finally {
-  //     setIsSavingVehicle(false);
-  //   }
-  // };
-
-  // const handleVehicleInfoChange = (e) => {
-  //   const { name, value } = e.target;
-  //   setVehicleInfo((prev) => ({ ...prev, [name]: value }));
-  // };
+  const handleVehicleInfoChange = (event) => {
+    const { name, value } = event.target;
+    setVehicleInfo((current) => ({ ...current, [name]: value }));
+    setVehicleInfoDirty(true);
+  };
 
   const handleEditService = (service, index) => {
     setEditingService({ ...service, index });
@@ -272,13 +311,31 @@ export default function ProviderServiceProfileTab({
 
   const [videos, setVideos] = useState(initialVideos);
   const [pictures, setPictures] = useState(initialPictures);
+  const [visualsDirty, setVisualsDirty] = useState(false);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [isSavingVisuals, setIsSavingVisuals] = useState(false);
 
-  const email = profile?.email || localStorage.getItem("email");
-  const uploadEndpoint = `${import.meta.env.VITE_BASE_URL}/file/${email}/work_visuals`;
+  const email = user?.data?.email || profile?.email;
+
+  useEffect(() => {
+    if (visualsDirty) return;
+    setPictures(user?.data?.workVisuals?.[0]?.pictures || []);
+    setVideos(user?.data?.workVisuals?.[0]?.videos || []);
+  }, [user?.data?.workVisuals, visualsDirty]);
+
+  const uploadVehiclePhoto = async (file) => {
+    if (!email) throw new Error("Your account email is unavailable. Please sign in again.");
+    const formData = new FormData();
+    formData.append("file", file);
+    const { data } = await api.post(uploadEndpoint, formData);
+    return data?.file?.url;
+  };
 
   const handleSaveWorkVisuals = async () => {
+    if (isTransport && pictures.length < 2) {
+      toast.error("Upload at least two vehicle photos before saving.");
+      return;
+    }
     try {
       setIsSavingVisuals(true);
       await updateProviderWorkVisuals({
@@ -304,6 +361,7 @@ export default function ProviderServiceProfileTab({
           },
         });
       }
+      setVisualsDirty(false);
 
       toast.success("Work visuals updated successfully");
     } catch (error) {
@@ -324,15 +382,41 @@ export default function ProviderServiceProfileTab({
         : firstJobService;
 
   const [jobInfo, setJobInfo] = useState({
-    workCategory: profile?.workCategory || initialWorkCategory || "",
+    workCategory: isTransportCategory(profile?.workCategory || initialWorkCategory)
+      ? "transport"
+      : profile?.workCategory || initialWorkCategory || "",
     subCategory: profile?.subCategory || user?.data?.job?.[0]?.title || "",
     tagLine: profile?.tagLine || user?.data?.job?.[0]?.tagLine || "",
   });
+  const isTransport = isTransportCategory(jobInfo.workCategory);
+  const uploadEndpoint = `${import.meta.env.VITE_BASE_URL}/file/${email}/${isTransport ? "automobile" : "work_visuals"}`;
   const [isSavingJob, setIsSavingJob] = useState(false);
   const [jobInfoDirty, setJobInfoDirty] = useState(false);
   const [categories, setCategories] = useState([]);
+  const categoryOptions = [
+    ...categories.filter((category) => !isTransportCategory(category)),
+    { slug: "transport", name: "Transport & Logistics" },
+  ];
   const [categoryError, setCategoryError] = useState("");
   const workCategoryRef = useRef(null);
+  const transportRoleRef = useRef(null);
+
+  useEffect(() => {
+    if (!isTransport || !["vehicle", "role"].includes(focusSection)) return undefined;
+    const target = focusSection === "role" ? transportRoleRef : vehicleSectionRef;
+    const frame = requestAnimationFrame(() => target.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    return () => cancelAnimationFrame(frame);
+  }, [focusSection, isTransport]);
+
+  useEffect(() => {
+    if (jobInfoDirty) return;
+    const category = profile?.workCategory || initialWorkCategory || "";
+    setJobInfo({
+      workCategory: isTransportCategory(category) ? "transport" : category,
+      subCategory: profile?.subCategory || user?.data?.job?.[0]?.title || "",
+      tagLine: profile?.tagLine || user?.data?.job?.[0]?.tagLine || "",
+    });
+  }, [profile?.workCategory, profile?.subCategory, profile?.tagLine, initialWorkCategory, user?.data?.job, jobInfoDirty]);
 
   useEffect(() => {
     let active = true;
@@ -354,6 +438,11 @@ export default function ProviderServiceProfileTab({
   }, []);
 
   const handleSaveJobInfo = async () => {
+    if (isTransport && !isTransportRole(jobInfo.subCategory)) {
+      toast.error("Select Car Driver or Motorbike Rider before saving Transport & Logistics.");
+      transportRoleRef.current?.querySelector("select")?.focus();
+      return;
+    }
     setIsSavingJob(true);
     try {
       const currentJobs = user?.data?.job || [];
@@ -441,7 +530,7 @@ export default function ProviderServiceProfileTab({
           {jobInfo.workCategory ? (
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[#E8F4EC] px-3 py-1.5 text-sm font-medium text-[#005823]">
               <Check size={14} />
-              {categories.find((c) => c.slug === jobInfo.workCategory)?.name ||
+              {categoryOptions.find((c) => c.slug === jobInfo.workCategory)?.name ||
                 jobInfo.workCategory}
             </div>
           ) : null}
@@ -453,6 +542,7 @@ export default function ProviderServiceProfileTab({
             onChange={(e) => {
               const value = e.target.value;
               setCategoryError("");
+              setAddService(false);
               setJobInfo((prev) => ({
                 ...prev,
                 workCategory: value,
@@ -463,12 +553,7 @@ export default function ProviderServiceProfileTab({
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8BC53F] focus:border-transparent bg-gray-50"
           >
             <option value="">Select a work category</option>
-            {[
-              ...categories,
-              ...(categories.some((c) => c.slug === "transport")
-                ? []
-                : [{ slug: "transport", name: "Transport & Logistics" }]),
-            ].map((option) => (
+            {categoryOptions.map((option) => (
               <option
                 key={option.slug || option.value}
                 value={option.slug || option.value}
@@ -483,6 +568,27 @@ export default function ProviderServiceProfileTab({
             </p>
           )}
         </div>
+        {isTransport && (
+          <div ref={transportRoleRef} className="scroll-mt-6">
+            <label htmlFor="provider-transport-role" className="block text-sm font-medium text-gray-700 mb-2">
+              I want to join as
+            </label>
+            <select
+              id="provider-transport-role"
+              value={jobInfo.subCategory}
+              onChange={(event) => {
+                setJobInfo((current) => ({ ...current, subCategory: event.target.value }));
+                setJobInfoDirty(true);
+              }}
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8BC53F] focus:border-transparent bg-gray-50"
+            >
+              <option value="">Select a role</option>
+              {vehicleTypes.map(({ label, value }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+        )}
         {/* <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Tagline/Headline
@@ -518,7 +624,7 @@ export default function ProviderServiceProfileTab({
           </button>
         )}
 
-        <section className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+        {!isTransport && <section className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
           <div className=" border-gray-200 pt-6">
             <div className="mb-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -604,7 +710,7 @@ export default function ProviderServiceProfileTab({
               )}
             </div>
           </div>
-        </section>
+        </section>}
 
         <section className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
           <div className="flex flex-col gap-6">
@@ -704,7 +810,7 @@ export default function ProviderServiceProfileTab({
               </div>
             </div>
 
-            <div>
+            {!isTransport && <div>
               <h3 className="text-sm font-medium text-gray-700 mb-3">
                 Where do you provide your service?
               </h3>
@@ -732,7 +838,7 @@ export default function ProviderServiceProfileTab({
                   );
                 })}
               </div>
-            </div>
+            </div>}
 
             {serviceDetailsDirty && (
               <div className="flex justify-end">
@@ -757,9 +863,11 @@ export default function ProviderServiceProfileTab({
         <div className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
             <div>
-              <h2 className="font-semibold text-lg">Portfolio/Work Gallery</h2>
+              <h2 className="font-semibold text-lg">{isTransport ? "Vehicle photos" : "Portfolio/Work Gallery"}</h2>
               <p className="text-sm text-gray-500">
-                Showcase photos and videos of your best work
+                {isTransport
+                  ? "Upload at least two photos of your vehicle, including its plate number."
+                  : "Showcase photos and videos of your best work"}
               </p>
             </div>
             <button
@@ -773,7 +881,7 @@ export default function ProviderServiceProfileTab({
               ) : (
                 <Save size={16} />
               )}
-              Save Gallery
+              {isTransport ? "Save vehicle photos" : "Save Gallery"}
             </button>
           </div>
 
@@ -824,77 +932,91 @@ export default function ProviderServiceProfileTab({
 
             <div>
               <h3 className="text-sm font-medium text-gray-700 mb-2">
-                Pictures
+                {isTransport ? "Vehicle pictures" : "Pictures"}
               </h3>
               {pictures.length === 0 && (
                 <UploadBox
                   uploadEndpoint={uploadEndpoint}
+                  uploadFile={isTransport ? uploadVehiclePhoto : undefined}
                   accept="image/*"
                   multiple={true}
-                  onUploadComplete={(urls) =>
-                    setPictures((prev) => [...prev, ...urls])
-                  }
+                  onUploadComplete={(urls) => {
+                    setVisualsDirty(true);
+                    setPictures((prev) => [...prev, ...urls]);
+                  }}
+                  onError={(message) => toast.error(message)}
                   onUploadStart={() => setIsUploadingMedia(true)}
                   onUploadEnd={() => setIsUploadingMedia(false)}
                 />
               )}
               {pictures.length > 0 && (
-                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
-                  {pictures.map((pic, idx) => (
-                    <div key={idx} className="relative group">
-                      <img
-                        src={pic}
-                        alt="portfolio"
-                        className="w-full h-32 sm:h-40 object-cover rounded-lg border shadow-sm"
+                <>
+                  {isTransport && (
+                    <p role="status" className="mb-3 text-sm text-[#005823]">
+                      {pictures.length} vehicle {pictures.length === 1 ? "photo" : "photos"} {visualsDirty ? "uploaded. Save vehicle photos to add to your profile." : "saved to your profile."}
+                    </p>
+                  )}
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-4">
+                    {pictures.map((pic, idx) => (
+                      <div key={idx} className="relative group">
+                        <img
+                          src={pic}
+                          alt={isTransport ? "Vehicle" : "Portfolio"}
+                          className="w-full h-32 sm:h-40 object-cover rounded-lg border shadow-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setVisualsDirty(true);
+                            setPictures((p) => p.filter((_, i) => i !== idx));
+                          }}
+                          className="absolute top-2 right-2 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-10 hover:bg-red-600 shadow"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    ))}
+                    <div className="col-span-1">
+                      <UploadBox
+                        uploadEndpoint={uploadEndpoint}
+                        uploadFile={isTransport ? uploadVehiclePhoto : undefined}
+                        accept="image/*"
+                        multiple={true}
+                        onUploadComplete={(urls) => {
+                          setVisualsDirty(true);
+                          setPictures((prev) => [...prev, ...urls]);
+                        }}
+                        onError={(message) => toast.error(message)}
+                        onUploadStart={() => setIsUploadingMedia(true)}
+                        onUploadEnd={() => setIsUploadingMedia(false)}
                       />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPictures((p) => p.filter((_, i) => i !== idx))
-                        }
-                        className="absolute top-2 right-2 bg-red-500 text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-10 hover:bg-red-600 shadow"
-                      >
-                        <Trash2 size={14} />
-                      </button>
                     </div>
-                  ))}
-                  <div className="col-span-1">
-                    <UploadBox
-                      uploadEndpoint={uploadEndpoint}
-                      accept="image/*"
-                      multiple={true}
-                      onUploadComplete={(urls) =>
-                        setPictures((prev) => [...prev, ...urls])
-                      }
-                      onUploadStart={() => setIsUploadingMedia(true)}
-                      onUploadEnd={() => setIsUploadingMedia(false)}
-                    />
                   </div>
-                </div>
+                </>
               )}
             </div>
           </div>
         </div>
 
-        {/* <div className="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+        {isTransport && <section ref={vehicleSectionRef} id="vehicle-details" className="scroll-mt-6 bg-white border border-gray-200 rounded-lg p-6 mb-6">
           <h2 className="font-semibold text-lg mb-1">
             Driver & Vehicle Details
           </h2>
           <p className="text-sm text-gray-500 mb-6">
-            Your license and vehicle information for verification
+            Add your driver's licence number and vehicle information.
           </p>
 
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Driver's License Number
+                Driver's Licence Number
               </label>
               <input
                 type="text"
                 name="driverLicenseNumber"
                 value={vehicleInfo.driverLicenseNumber}
                 onChange={handleVehicleInfoChange}
-                placeholder="e.g. LAG-DRV-123456"
+                placeholder="Enter your driver's licence number"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8BC53F] focus:border-transparent bg-gray-50"
               />
             </div>
@@ -926,7 +1048,8 @@ export default function ProviderServiceProfileTab({
                   name="vehicleProductionYear"
                   value={vehicleInfo.vehicleProductionYear}
                   onChange={handleVehicleInfoChange}
-                  placeholder="e.g. 2022"
+                placeholder="e.g. 2022"
+                inputMode="numeric"
                   maxLength={4}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#8BC53F] focus:border-transparent bg-gray-50"
                 />
@@ -963,7 +1086,7 @@ export default function ProviderServiceProfileTab({
               <button
                 type="button"
                 onClick={handleSaveVehicleInfo}
-                disabled={isSavingVehicle}
+                disabled={isSavingVehicle || (!vehicleInfoDirty && !jobInfoDirty)}
                 className="px-6 py-2.5 bg-[#005823] text-white font-medium rounded-lg hover:bg-[#004019] transition-colors disabled:opacity-50 flex items-center gap-2"
               >
                 {isSavingVehicle ? (
@@ -971,11 +1094,11 @@ export default function ProviderServiceProfileTab({
                 ) : (
                   <Save size={16} />
                 )}
-                Save Changes
+                Save driver and vehicle details
               </button>
             </div>
           </div>
-        </div> */}
+        </section>}
 
         <AddService
           isOpen={addService}
