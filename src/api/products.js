@@ -24,6 +24,18 @@ export const getProducts = async () => {
   return data;
 };
 
+export const getNearbyProducts = async (
+  { latitude, longitude },
+  { page = 1, limit = 20 } = {},
+) => {
+  const { data } = await api.post(
+    "/products/nearby",
+    { latitude, longitude },
+    { params: { page, limit } },
+  );
+  return data;
+};
+
 export const updateProduct = async (id, product) => {
   const { data } = await api.put(`/products/${encodeURIComponent(id)}`, product);
   return data;

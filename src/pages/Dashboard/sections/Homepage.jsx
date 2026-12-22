@@ -22,11 +22,16 @@ import {
   WashingMachine,
   X,
   ShieldCheck,
+  Star,
+  MapPin,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../../stores/auth.store";
 // import { getAllProviders } from "../../../api/provider";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getAuthenticatedProfile, mergeProfilePreservingActiveRole } from "../../../api/auth";
+import { getNearbyProviders } from "../../../api/provider";
+import { getNearbyProducts } from "../../../api/products";
 import {
   getCategoryDestination,
   useExploreCategories,
@@ -87,6 +92,41 @@ const CATEGORY_ICONS = {
 const getCategoryIcon = (category) =>
   CATEGORY_ICONS[category.id] || BriefcaseBusiness;
 
+const getNearbyProviderPrice = (provider, firstJob, firstService) => {
+  const sources = [firstJob, firstService];
+
+  for (const source of sources) {
+    if (!source) continue;
+
+    const pricingModel = source.pricingModel;
+    if (pricingModel && typeof pricingModel === "object") {
+      const prices = [
+        pricingModel.walk_in,
+        pricingModel.customer_address,
+        pricingModel.provider_address,
+      ]
+        .map((value) => Number(value))
+        .filter((value) => Number.isFinite(value) && value > 0);
+
+      if (prices.length) {
+        return `₦${Math.min(...prices).toLocaleString()}`;
+      }
+    }
+
+    const price = Number(source.fixedPrice ?? source.price);
+    if (Number.isFinite(price) && price > 0) {
+      return `₦${price.toLocaleString()}`;
+    }
+  }
+
+  const providerPrice = Number(
+    provider.price ?? provider.startingPrice ?? provider.minimumPrice,
+  );
+  return Number.isFinite(providerPrice) && providerPrice > 0
+    ? `₦${providerPrice.toLocaleString()}`
+    : "Price unavailable";
+};
+
 export default function DashboardHome() {
   const [searchTerm, setSearchTerm] = useState("");
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
@@ -94,8 +134,35 @@ export default function DashboardHome() {
   // const { providers, setProviders } = useProviderStore();
   const [activeCategory, setActiveCategory] = useState(null);
   const [showIdentityModal, setShowIdentityModal] = useState(false);
+  const [nearbySlide, setNearbySlide] = useState(0);
+  const [nearbyItemsPerView, setNearbyItemsPerView] = useState(2);
+  const [nearbyPaused, setNearbyPaused] = useState(false);
+  const [nearbyItems, setNearbyItems] = useState([]);
   const user = useAuthStore((state) => state.user);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const updateItemsPerView = () =>
+      setNearbyItemsPerView(window.innerWidth >= 768 ? 2 : 1);
+
+    updateItemsPerView();
+    window.addEventListener("resize", updateItemsPerView);
+    return () => window.removeEventListener("resize", updateItemsPerView);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || !useAuthStore.getState().token) return;
+    let active = true;
+    getAuthenticatedProfile()
+      .then((freshProfile) => {
+        if (!active || freshProfile.role !== "buyer") return;
+        useAuthStore.getState().updateUser((currentUser) =>
+          mergeProfilePreservingActiveRole(currentUser, freshProfile, "buyer"),
+        );
+      })
+      .catch((error) => console.warn("Could not refresh buyer profile:", error));
+    return () => { active = false; };
+  }, [hydrated]);
   const { exploreCategories } = useExploreCategories();
   const searchableTasks = useMemo(
     () => buildSearchableTasks(exploreCategories),
@@ -215,6 +282,244 @@ export default function DashboardHome() {
     "Package Delivery": "package delivery",
     "Book a Ride": "book a ride",
   };
+
+  useEffect(() => {
+    let active = true;
+    const fallbackItems = [
+      {
+        id: "nearby-provider-fallback",
+        type: "provider",
+        name: "Adebayo Johnson",
+        service: "Barbing Services",
+        price: "₦5,000",
+        location: "Garki 2, Abuja",
+        rating: "4.5",
+        reviews: 112,
+        online: true,
+        image: "/home/adebayo.png",
+        providerId: null,
+        profileDestination: "/dashboard/categories/beauty-personal-care",
+        destination: "/dashboard/categories/beauty-personal-care",
+      },
+      {
+        id: "nearby-provider-funke-fallback",
+        type: "provider",
+        name: "Funke Adetola",
+        service: "Makeup Services",
+        price: "₦12,000",
+        location: "Lekki, Lagos",
+        rating: "4.7",
+        reviews: 98,
+        online: true,
+        image: "/home/funke.png",
+        providerId: null,
+        profileDestination: "/dashboard/categories/beauty-personal-care",
+        destination: "/dashboard/categories/beauty-personal-care",
+      },
+      {
+        id: "nearby-product-tools-fallback",
+        type: "product",
+        name: "Professional Tool Set",
+        service: "Hand Tools",
+        price: "₦17,000",
+        location: "Wuse 2, Abuja",
+        rating: "4.8",
+        reviews: 86,
+        online: true,
+        image: "/hand-tools.png",
+        providerId: null,
+        profileDestination: "/dashboard/categories/beauty-personal-care",
+        destination: "/dashboard/categories/beauty-personal-care",
+      },
+      {
+        id: "nearby-product-hair-fallback",
+        type: "product",
+        name: "Premium Hair Kit",
+        service: "Beauty Products",
+        price: "₦9,500",
+        location: "Ikeja, Lagos",
+        rating: "4.6",
+        reviews: 74,
+        online: true,
+        image: "/beauty/hair-featured.png",
+        providerId: null,
+        profileDestination: "/dashboard/categories/beauty-personal-care",
+        destination: "/dashboard/categories/beauty-personal-care",
+      },
+    ];
+
+    const requestNearbyItems = () => {
+      if (!navigator.geolocation) {
+        if (active) setNearbyItems(fallbackItems);
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          const coordinates = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          };
+
+          try {
+            const [providerResponse, productResponse] = await Promise.all([
+              getNearbyProviders(coordinates, { page: 1, limit: 20 }),
+              getNearbyProducts(coordinates, { page: 1, limit: 20 }),
+            ]);
+            if (!active) return;
+
+            const providers =
+              Array.isArray(providerResponse?.data)
+                ? providerResponse.data
+                : Array.isArray(providerResponse?.data?.data)
+                  ? providerResponse.data.data
+                  : [];
+            const products =
+              Array.isArray(productResponse?.data)
+                ? productResponse.data
+                : Array.isArray(productResponse?.data?.data)
+                  ? productResponse.data.data
+                  : [];
+
+            const providerCards = providers
+              .filter((provider) => provider?.id)
+              .slice(0, 2)
+              .map((provider) => {
+                const firstJob = Array.isArray(provider.jobs)
+                  ? provider.jobs[0]
+                  : null;
+                const firstService = Array.isArray(provider.services)
+                  ? provider.services[0]
+                  : null;
+                const rating = provider.rating?.average ?? provider.rating;
+                const reviews =
+                  provider.rating?.count ??
+                  (Array.isArray(provider.rating?.reviews)
+                    ? provider.rating.reviews.length
+                    : 0);
+                const providerId = provider.id;
+                const profileDestination =
+                  `/dashboard/beauty/${providerId}`;
+
+                return {
+                  id: `provider-${providerId}`,
+                  type: "provider",
+                  name:
+                    provider.fullName ||
+                    provider.BusinessName ||
+                    "Beauty Provider",
+                  service:
+                    firstJob?.service ||
+                    firstJob?.title ||
+                    firstService?.name ||
+                    provider.businessCategory ||
+                    "Beauty & Personal Care",
+                  price: getNearbyProviderPrice(
+                    provider,
+                    firstJob,
+                    firstService,
+                  ),
+                  location:
+                    provider.distanceKm != null &&
+                    Number.isFinite(Number(provider.distanceKm))
+                      ? `${Number(provider.distanceKm).toFixed(1)} km away`
+                      : "Nearby",
+                  rating: rating == null ? "New" : String(rating),
+                  reviews,
+                  online: provider.online === true,
+                  image: provider.profilePicture || "/avatar.png",
+                  providerId,
+                  profileDestination,
+                  destination: profileDestination,
+                };
+              });
+
+            const productCards = products
+              .filter((product) => product?.id)
+              .slice(0, 2)
+              .map((product) => {
+                const sellerId = product.seller?.id;
+                const profileDestination = sellerId
+                  ? `/dashboard/beauty/${sellerId}`
+                  : "/dashboard/categories/beauty-personal-care";
+
+                return {
+                  id: `product-${product.id}`,
+                  type: "product",
+                  name: product.name || "Product",
+                  service: product.description || "Beauty Product",
+                  price:
+                    product.price != null
+                      ? `₦${Number(product.price).toLocaleString()}`
+                      : "Price unavailable",
+                  location:
+                    product.distanceKm != null &&
+                    Number.isFinite(Number(product.distanceKm))
+                      ? `${Number(product.distanceKm).toFixed(1)} km away`
+                      : "Nearby",
+                  rating: "New",
+                  reviews: 0,
+                  online: false,
+                  image: product.productImage || "/avatar.png",
+                  providerId: sellerId || null,
+                  profileDestination,
+                  destination: sellerId
+                    ? `${profileDestination}?tab=products#provider-products`
+                    : profileDestination,
+                };
+              });
+
+            const completeItems = [
+              ...providerCards,
+              ...productCards,
+            ].slice(0, 4);
+            setNearbyItems(
+              completeItems.length ? completeItems : fallbackItems,
+            );
+          } catch (error) {
+            console.warn("Could not load nearby providers or products:", error);
+            if (active) setNearbyItems(fallbackItems);
+          }
+        },
+        (error) => {
+          console.warn("Could not get browser location:", error);
+          if (active) setNearbyItems(fallbackItems);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 300000,
+        },
+      );
+    };
+
+    requestNearbyItems();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const nearbyMaxSlide = Math.max(
+    0,
+    nearbyItems.length - nearbyItemsPerView,
+  );
+
+  useEffect(() => {
+    setNearbySlide((current) => Math.min(current, nearbyMaxSlide));
+  }, [nearbyMaxSlide]);
+
+  useEffect(() => {
+    if (nearbyPaused || nearbyMaxSlide === 0) return undefined;
+
+    const intervalId = window.setInterval(() => {
+      setNearbySlide((current) =>
+        current >= nearbyMaxSlide ? 0 : current + 1,
+      );
+    }, 4500);
+
+    return () => window.clearInterval(intervalId);
+  }, [nearbyPaused, nearbyMaxSlide]);
 
   const handleCategoryClick = (category) => {
     if (category.comingSoon) return;
@@ -424,6 +729,142 @@ export default function DashboardHome() {
             }
           </div>
         </div>
+
+        <section
+          aria-label="Providers and products nearby"
+          className="mb-6 mt-8"
+          onMouseEnter={() => setNearbyPaused(true)}
+          onMouseLeave={() => setNearbyPaused(false)}
+          onFocus={() => setNearbyPaused(true)}
+          onBlur={() => setNearbyPaused(false)}
+        >
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="text-[20px] font-semibold">
+              Providers and Products Nearby
+            </h3>
+            <div className="flex gap-1.5" aria-label="Carousel position">
+              {Array.from({ length: nearbyMaxSlide + 1 }).map((_, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  aria-label={`Show nearby slide ${index + 1}`}
+                  onClick={() => setNearbySlide(index)}
+                  className={`h-2 rounded-full transition-all ${
+                    nearbySlide === index
+                      ? "w-5 bg-[#005823]"
+                      : "w-2 bg-gray-300"
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="overflow-hidden">
+            <div
+              className="-mx-2 flex transition-transform duration-500 ease-in-out"
+              style={{
+                transform: `translateX(-${nearbySlide * (100 / nearbyItemsPerView)}%)`,
+              }}
+            >
+              {nearbyItems.map((item) => (
+                <article
+                  key={item.id}
+                  className="w-full flex-shrink-0 px-2 md:w-1/2"
+                >
+                  <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm">
+                    <div className="h-44 overflow-hidden bg-gray-100 sm:h-52">
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    <div className="p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[10px] font-semibold uppercase tracking-wide text-[#005823]">
+                            {item.type === "provider" ? "Provider" : "Product"}
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <h4 className="truncate text-sm font-semibold text-[#231F20]">
+                              {item.name}
+                            </h4>
+                            {item.type === "provider" && (
+                              <span
+                                className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-medium ${
+                                  item.online
+                                    ? "bg-green-100 text-green-700"
+                                    : "bg-gray-100 text-gray-500"
+                                }`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    item.online ? "bg-green-600" : "bg-gray-400"
+                                  }`}
+                                />
+                                {item.online ? "Available" : "Unavailable"}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-gray-500">
+                            {item.service}
+                          </p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="text-[10px] text-gray-500">Starting</p>
+                          <p className="text-sm font-bold text-[#231F20]">
+                            {item.price}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex items-end justify-between gap-3">
+                        <div className="min-w-0 space-y-1 text-xs text-gray-600">
+                          <div className="flex items-center gap-1">
+                            <Star
+                              size={13}
+                              className="fill-yellow-400 text-yellow-400"
+                              aria-hidden="true"
+                            />
+                            <span className="font-medium text-gray-700">
+                              {item.rating}
+                            </span>
+                            <span className="text-gray-400">
+                              ({item.reviews} reviews)
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <MapPin
+                              size={13}
+                              className="shrink-0 text-gray-400"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">{item.location}</span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(item.destination, {
+                              state:
+                                item.type === "provider"
+                                  ? { nearbyProviderOnline: item.online }
+                                  : undefined,
+                            })
+                          }
+                          className="shrink-0 rounded-lg bg-[#005823] px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#004019]"
+                        >
+                          {item.type === "provider"
+                            ? "View Profile"
+                            : "View Product"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
 
         {activeCategory && (
           <div
