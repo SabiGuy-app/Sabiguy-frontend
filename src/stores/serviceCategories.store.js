@@ -17,7 +17,14 @@ const toCategory = ({ slug, name, services = [] }) => ({
   id: slug,
   slug,
   label: name,
-  services: services.map(({ id, name: serviceName }) => ({ id, name: serviceName })),
+  services: services.map(({ id, name: serviceName, subServices = [] }) => ({
+    id,
+    name: serviceName,
+    subServices: subServices.map(({ id: subServiceId, name: subServiceName }) => ({
+      id: subServiceId,
+      name: subServiceName,
+    })),
+  })),
   ...LEGACY_CATEGORY_IDS[slug],
 });
 

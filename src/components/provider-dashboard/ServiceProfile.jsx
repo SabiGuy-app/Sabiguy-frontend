@@ -57,7 +57,19 @@ const toNumberOrEmpty = (value) =>
 
 const normalizeService = (service) => ({
   serviceName: service?.serviceName || service?.name || "",
+  description: service?.description || "",
   duration: service?.duration || "",
+  fixedPrice: toNumberOrEmpty(service?.fixedPrice),
+  subServices: (service?.subServices || []).map((subService) => ({
+    subService: subService?.subService || subService?.name || "",
+    description: subService?.description || "",
+    duration: subService?.duration || "",
+    pricingModel: {
+      walk_in: toNumberOrEmpty(subService?.pricingModel?.walk_in),
+      provider_address: toNumberOrEmpty(subService?.pricingModel?.provider_address),
+      customer_address: toNumberOrEmpty(subService?.pricingModel?.customer_address),
+    },
+  })),
   pricingModel: {
     walk_in: toNumberOrEmpty(service?.pricingModel?.walk_in ?? service?.price),
     provider_address: toNumberOrEmpty(service?.pricingModel?.provider_address),
@@ -66,8 +78,8 @@ const normalizeService = (service) => ({
 });
 
 const serializeService = (service) => {
-  const pricingModel = Object.fromEntries(
-    Object.entries(service?.pricingModel || {})
+  const serializePrices = (prices) => Object.fromEntries(
+    Object.entries(prices || {})
       .filter(
         ([, value]) =>
           value !== "" &&
@@ -77,11 +89,23 @@ const serializeService = (service) => {
       )
       .map(([location, value]) => [location, Number(value)]),
   );
+  const pricingModel = serializePrices(service?.pricingModel);
 
   return {
     serviceName: service?.serviceName || service?.name || "",
+    ...(service?.description?.trim() ? { description: service.description.trim() } : {}),
     ...(service?.duration ? { duration: service.duration } : {}),
     ...(Object.keys(pricingModel).length > 0 ? { pricingModel } : {}),
+    ...(service?.fixedPrice !== "" && service?.fixedPrice != null
+      ? { fixedPrice: Number(service.fixedPrice) } : {}),
+    ...(service?.subServices?.length ? {
+      subServices: service.subServices.map((subService) => ({
+        subService: subService.subService.trim(),
+        ...(subService.description?.trim() ? { description: subService.description.trim() } : {}),
+        ...(subService.duration?.trim() ? { duration: subService.duration.trim() } : {}),
+        pricingModel: serializePrices(subService.pricingModel),
+      })),
+    } : {}),
   };
 };
 
@@ -499,23 +523,6 @@ export default function ProviderServiceProfileTab({
       return;
     }
 
-    const categoryServices =
-      categories.find((category) => category.slug === jobInfo.workCategory)
-        ?.services || [];
-    const existingServiceNames = new Set(
-      services.map((service) => service.serviceName.trim().toLowerCase()),
-    );
-    const hasUnaddedServices = categoryServices.some(
-      (service) =>
-        service.name &&
-        !existingServiceNames.has(service.name.trim().toLowerCase()),
-    );
-
-    if (categoryServices.length > 0 && !hasUnaddedServices) {
-      toast.error("You've already added every service in your category.");
-      return;
-    }
-
     setEditingService(null);
     setAddService(true);
   };
@@ -663,6 +670,7 @@ export default function ProviderServiceProfileTab({
                             <Clock3 size={15} />
                             {service.duration || "Duration not set"}
                           </p>
+                          {service.description && <p className="mt-2 text-sm text-gray-600">{service.description}</p>}
                         </div>
                         <div className="flex items-center gap-1">
                           <button
@@ -685,6 +693,12 @@ export default function ProviderServiceProfileTab({
                       </div>
 
                       <div className="mt-4 space-y-2">
+                        {service.fixedPrice !== "" && <p className="text-sm font-medium text-[#005823]">Fixed price: {formatPrice(service.fixedPrice)}</p>}
+                        {service.subServices?.length > 0 && (
+                          <p className="text-sm text-gray-600">
+                            Sub-services: {service.subServices.map((item) => item.subService).join(", ")}
+                          </p>
+                        )}
                         {SERVICE_LOCATIONS.map(({ key, label, Icon }) => (
                           <div
                             key={key}

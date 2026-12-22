@@ -2,6 +2,7 @@ import InputField from "../components/InputField";
 import BusinessRegistrationFields from "../../../../components/onboarding/BusinessRegistrationFields";
 import { useState } from "react";
 import { Check, CloudUpload, Plus, X } from "lucide-react";
+import AddService from "./SkillsSection/AddService";
 
 const experienceOptions = ["0-2 years", "2-5 years", "5-10 years", "10+ years"];
 
@@ -59,6 +60,7 @@ export default function ProviderServicesSection({
   servicesField = "beautyServices",
   serviceLocationSection,
   allowCustomServices = false,
+  workCategory = "",
 }) {
   const [uploadingWorkPhotos, setUploadingWorkPhotos] = useState(false);
   const [workPhotoNames, setWorkPhotoNames] = useState([]);
@@ -66,6 +68,7 @@ export default function ProviderServicesSection({
   const [showAllServices, setShowAllServices] = useState(false);
   const [addingService, setAddingService] = useState(false);
   const [newService, setNewService] = useState("");
+  const [editingServiceName, setEditingServiceName] = useState(null);
 
   const addService = () => {
     const name = newService.trim();
@@ -76,6 +79,32 @@ export default function ProviderServicesSection({
     if (!selected.includes(existing || name)) setFieldValue(servicesField, [...selected, existing || name]);
     setNewService("");
     setAddingService(false);
+  };
+
+  const saveServiceDetails = (details) => {
+    const oldName = editingServiceName;
+    const selected = values[servicesField] || [];
+    const updated = selected.map((name) => name === oldName ? details.serviceName : name);
+    if (updated.some((name) => name !== details.serviceName && name.toLowerCase() === details.serviceName.toLowerCase())) {
+      return false;
+    }
+    setFieldValue(servicesField, updated);
+    const customServices = values.customServices || [];
+    const standardServices = serviceNames.filter((name) =>
+      !customServices.some((customName) => customName.toLowerCase() === name.toLowerCase()),
+    );
+    const nextCustomServices = customServices.filter((name) => name !== oldName);
+    if (!standardServices.some((name) => name.toLowerCase() === details.serviceName.toLowerCase()) &&
+        !nextCustomServices.some((name) => name.toLowerCase() === details.serviceName.toLowerCase())) {
+      nextCustomServices.push(details.serviceName);
+    }
+    setFieldValue("customServices", nextCustomServices);
+    const nextDetails = { ...(values.serviceDetails || {}) };
+    delete nextDetails[oldName];
+    nextDetails[details.serviceName] = details;
+    setFieldValue("serviceDetails", nextDetails);
+    setEditingServiceName(null);
+    return true;
   };
 
   const toggleArrayValue = (field, value) => {
@@ -175,6 +204,24 @@ export default function ProviderServicesSection({
             </button>
           ))}
         </div>
+        {allowCustomServices && (values[servicesField] || []).length > 0 && (
+          <div className="space-y-2">
+            {(values[servicesField] || []).map((name) => (
+              <div key={name} className="flex items-center justify-between gap-3 border-b border-gray-100 py-2 text-sm">
+                <span className="min-w-0 truncate">{name}</span>
+                <button type="button" onClick={() => setEditingServiceName(name)}
+                  className="shrink-0 font-medium text-[#34805A] hover:underline">
+                  {values.serviceDetails?.[name] ? "Edit prices & sub-services" : "Add prices & sub-services"}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {allowCustomServices && (
+          <AddService isOpen={editingServiceName !== null} onClose={() => setEditingServiceName(null)}
+            onSave={saveServiceDetails} editingService={editingServiceName === null ? null : values.serviceDetails?.[editingServiceName] || { serviceName: editingServiceName }}
+            workCategory={workCategory} existingServices={(values[servicesField] || []).map((name) => ({ serviceName: name }))} />
+        )}
       </div>
 
       <div className="flex flex-col gap-3">
