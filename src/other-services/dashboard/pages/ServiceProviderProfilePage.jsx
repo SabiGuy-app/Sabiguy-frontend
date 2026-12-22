@@ -207,11 +207,27 @@ export default function ServiceProviderProfilePage() {
   const [reviewState, setReviewState] = useState(null);
   const provider =
     providerState?.requestedId === providerId ? providerState.data : null;
-  const isOffline = provider?.online === false;
+  const nearbyProviderOnline = location.state?.nearbyProviderOnline;
+  const isOffline =
+    typeof nearbyProviderOnline === "boolean"
+      ? !nearbyProviderOnline
+      : provider?.online === false;
 
   useEffect(() => {
     setProfileCategory(null);
   }, [providerId, categorySlug]);
+
+  useEffect(() => {
+    if (location.hash !== "#provider-products") return undefined;
+
+    const timeoutId = window.setTimeout(() => {
+      document
+        .getElementById("provider-products")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 300);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [location.hash, providerId, provider?.products]);
 
   useEffect(() => {
     // Wait for /categories so the profile is normalized with its category.
@@ -284,7 +300,13 @@ export default function ServiceProviderProfilePage() {
         ) {
           navigate(
             getProviderProfilePath(providerCategory, providerId),
-            { replace: true },
+            {
+              replace: true,
+              state:
+                typeof nearbyProviderOnline === "boolean"
+                  ? { nearbyProviderOnline }
+                  : location.state,
+            },
           );
         }
 

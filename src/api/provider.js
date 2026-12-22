@@ -190,6 +190,18 @@ export const getAllProviders = async () => {
   return data;
 };
 
+export const getNearbyProviders = async (
+  { latitude, longitude },
+  { page = 1, limit = 20 } = {},
+) => {
+  const { data } = await api.post(
+    "/provider/nearby",
+    { latitude, longitude },
+    { params: { page, limit } },
+  );
+  return data;
+};
+
 export const getProviderDirectory = async (params = {}) => {
   const { data } = await api.get("/provider/all", { params });
   return data;
