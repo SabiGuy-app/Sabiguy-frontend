@@ -9,6 +9,8 @@ import {
   getProductOrderItems,
   unwrapProductOrders,
 } from "../../../utils/productOrders";
+import { useNavigate } from "react-router-dom";
+import OrderActionsMenu from "../../../components/orders/OrderActionsMenu";
 
 const orderStatuses = [
   "pending_payment",
@@ -17,15 +19,26 @@ const orderStatuses = [
   "shipped",
   "ready_for_pickup",
   "delivered",
+  "disputed",
   "completed",
+  "cancelled",
 ];
 const fulfillmentStatuses = ["processing", "shipped", "delivered", "ready_for_pickup"];
-const totalAmount = (order) => order.subtotal + (order.deliveryFee || 0);
+const totalAmount = (order) => {
+  const amount = Number(order.totalAmount ?? order.total ?? order.amount);
+  if (Number.isFinite(amount)) return amount;
+  return (
+    (Number(order.subtotal) || 0) +
+    (Number(order.deliveryFee) || 0) +
+    (Number(order.buyerPlatformFee ?? order.platformFee) || 0)
+  );
+};
 const getCustomerName = (order) =>
   order.customer?.fullName ?? order.customer?.name ?? order.buyer?.fullName ??
   order.buyer?.name ?? order.customerName ?? "Customer";
 
 export default function ProductOrdersPage({ business = false }) {
+  const navigate = useNavigate();
   const Layout = business ? BusinessDashboardLayout : ProviderDashboardLayout;
   const [activeStatus, setActiveStatus] = useState("all");
   const [orders, setOrders] = useState([]);
@@ -38,6 +51,17 @@ export default function ProductOrdersPage({ business = false }) {
     note: "",
   });
   const [isSaving, setIsSaving] = useState(false);
+
+  const openOrderDetails = (order) => {
+    const orderId = order.id ?? order._id ?? order.orderNumber;
+    if (!orderId) return;
+    const ordersPath = business
+      ? "/other-business-services/dashboard/orders"
+      : "/dashboard/provider/orders";
+    navigate(`${ordersPath}/${encodeURIComponent(orderId)}`, {
+      state: { order },
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -140,7 +164,9 @@ export default function ProductOrdersPage({ business = false }) {
               <tbody className="divide-y divide-gray-100">
                 {orders.map((order) => (
                   <Fragment key={order.id ?? order.orderNumber}>
-                    <tr className="align-top text-gray-700">
+                    <tr
+                      className="align-top text-gray-700"
+                    >
                       <th scope="row" className="px-3 py-4 font-medium text-gray-900">
                         {order.orderNumber ?? order.id ?? "—"}
                       </th>
@@ -162,15 +188,28 @@ export default function ProductOrdersPage({ business = false }) {
                         </span>
                       </td>
                       <td className="px-3 py-4">
-                        {!["pending_payment", "completed"].includes(order.status) && order.id && (
+                        <OrderActionsMenu
+                          label={`Actions for order ${order.orderNumber ?? order.id ?? ""}`}
+                        >
+                          {!["pending_payment", "completed"].includes(order.status) && order.id && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => startEditing(order)}
+                              className="rounded-lg px-3 py-2 text-left text-sm font-medium text-[#005823] hover:bg-green-50 focus:bg-green-50 focus:outline-none"
+                            >
+                              Update order
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => startEditing(order)}
-                            className="whitespace-nowrap rounded-lg border border-[#005823] px-3 py-2 text-sm font-medium text-[#005823] hover:bg-[#005823]/5"
+                            role="menuitem"
+                            onClick={() => openOrderDetails(order)}
+                            className="rounded-lg px-3 py-2 text-left text-sm font-medium text-gray-700 hover:bg-gray-50 focus:bg-gray-50 focus:outline-none"
                           >
-                            Update order
+                            View Details
                           </button>
-                        )}
+                        </OrderActionsMenu>
                       </td>
                     </tr>
                     {editingOrderId === order.id && (

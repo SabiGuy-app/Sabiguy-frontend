@@ -147,7 +147,7 @@ export function useWebRTCCall(socket) {
   );
 
   const initiateCall = useCallback(
-    async ({ bookingId, receiverId, receiverType, iceServers }) => {
+    async ({ bookingId, receiverId, receiverType, iceServers, callerName }) => {
       try {
         setCallState("calling");
         setActiveCall({ bookingId, targetId: receiverId, targetType: receiverType });
@@ -165,11 +165,13 @@ export function useWebRTCCall(socket) {
           bookingId,
           targetId: receiverId,
           targetType: receiverType,
+          callerName,
           offer,
         });
       } catch (error) {
         console.error("Failed to initiate call:", error);
         cleanup();
+        throw error;
       }
     },
     [socket, createPeerConnection, getLocalStream, startOutgoingTone, cleanup],

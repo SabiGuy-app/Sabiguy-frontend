@@ -12,11 +12,12 @@ import { chatService } from "../../../api/chat";
 import { io } from "socket.io-client";
 import { useAuthStore } from "../../../stores/auth.store";
 import { useSearchParams, useLocation } from "react-router-dom";
+import OrderConversation from "../../../components/orders/OrderConversation";
 
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL;
 const CHAT_STATUS_CATEGORY = "active";
 
-export default function ChatPage() {
+function BookingChatPage() {
   const [chats, setChats] = useState([]);
   const [selectedChat, setSelectedChat] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -708,5 +709,23 @@ export default function ChatPage() {
         </div>
       </div>
     </DashboardLayout>
+  );
+}
+
+export default function ChatPage() {
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const orderId = searchParams.get("orderId");
+
+  if (!orderId) return <BookingChatPage />;
+
+  return (
+    <OrderConversation
+      orderId={orderId}
+      participant={location.state?.participant}
+      order={location.state?.order}
+      mode="buyer"
+      backPath={`/dashboard/orders/${encodeURIComponent(orderId)}`}
+    />
   );
 }
