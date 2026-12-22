@@ -36,6 +36,28 @@ export const chatService = {
     return response.data;
   },
 
+  // Get messages for a product order
+  getOrderMessages: async (orderId, page = 1, limit = 50) => {
+    const response = await api.get(
+      `/chats/orders/${encodeURIComponent(orderId)}/messages`,
+      { params: { page, limit } },
+    );
+    return response.data;
+  },
+
+  // Send a message for a product order
+  sendOrderMessage: async (orderId, messageData) => {
+    const response = await api.post(
+      `/chats/orders/${encodeURIComponent(orderId)}/messages`,
+      messageData,
+    );
+    trackEvent("chat_message_sent", {
+      order_id: orderId,
+      message_type: messageData?.messageType || "text",
+    });
+    return response.data;
+  },
+
   // Mark messages as read
   markAsRead: async (bookingId) => {
     const response = await api.patch(`/chats/${bookingId}/read`);

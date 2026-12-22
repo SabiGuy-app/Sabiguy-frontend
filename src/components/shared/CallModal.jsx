@@ -1,6 +1,7 @@
 import { X, Phone, PhoneOff, Mic } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useWebRTCCall } from "../../hooks/useWebRTCCall";
+import api from "../../api/axios";
 
 export function CallModal({ isOpen, onClose, socket, booking, currentUser, targetOverride }) {
   const {
@@ -13,6 +14,8 @@ export function CallModal({ isOpen, onClose, socket, booking, currentUser, targe
   } = useWebRTCCall(socket);
 
   const [iceServers, setIceServers] = useState(null);
+  const [iceServerError, setIceServerError] = useState("");
+  const [callError, setCallError] = useState("");
   const bookingData = booking?.data?.booking || booking?.originalData || booking || {};
   const userData = currentUser?.data || currentUser || {};
 
@@ -36,8 +39,19 @@ export function CallModal({ isOpen, onClose, socket, booking, currentUser, targe
         bookingData?.customerId?.fullName ||
         "Customer"
       : bookingData?.providerId?.fullName ||
+        bookingData?.providerId?.businessName ||
         bookingData?.providerName ||
         "Provider");
+  const callerName =
+    userData?.businessName || userData?.fullName || userData?.name || "Sabiguy user";
+  const incomingCallerName =
+    incomingCall?.callerName ||
+    incomingCall?.caller?.fullName ||
+    incomingCall?.caller?.businessName ||
+    incomingCall?.caller?.name ||
+    targetName;
+  const displayedContactName =
+    callState === "incoming" ? incomingCallerName : targetName;
   const bookingId = bookingData?._id || bookingData?.id;
   const modalOpen =
     isOpen ||
@@ -48,20 +62,22 @@ export function CallModal({ isOpen, onClose, socket, booking, currentUser, targe
 
   useEffect(() => {
     const loadIceServers = async () => {
-      if (!modalOpen || iceServers) return;
-
-      const token = localStorage.getItem("token");
-      if (!token) return;
+      if (!modalOpen) {
+        if (iceServers !== null) {
+          setIceServers(null);
+          setIceServerError("");
+        }
+        return;
+      }
+      if (iceServers !== null) return;
 
       try {
-        const apiBase = import.meta.env.VITE_BASE_URL;
-        const response = await fetch(
-          `${apiBase}/api/v1/call/ice-servers`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          },
-        );
-        const data = await response.json();
+        setIceServerError("");
+        const response = await api.get("/call/ice-servers");
+        const data = response.data;
+        if (!Array.isArray(data?.iceServers) || data.iceServers.length === 0) {
+          throw new Error("The call server response did not contain ICE servers.");
+        }
         // console.log("ICE response:", data);
         // console.log(
         //   "TURN present:",
@@ -72,6 +88,11 @@ export function CallModal({ isOpen, onClose, socket, booking, currentUser, targe
       } catch (error) {
         console.error("Failed to load ICE servers:", error);
         setIceServers([]);
+        setIceServerError(
+          error?.response?.data?.message ||
+            error?.message ||
+            "Unable to load call servers. Please try again.",
+        );
       }
     };
 
@@ -79,21 +100,36 @@ export function CallModal({ isOpen, onClose, socket, booking, currentUser, targe
   }, [modalOpen, iceServers]);
 
   const startCall = async () => {
-    await initiateCall({
-      bookingId,
-      receiverId: targetId,
-      receiverType: targetType,
-      iceServers,
-    });
+    setCallError("");
+    if (!targetId) {
+      setCallError("The order contact is missing a valid account ID.");
+      return;
+    }
+    if (!socket?.connected) {
+      setCallError("The call connection is unavailable. Please try again shortly.");
+      return;
+    }
+
+    try {
+      await initiateCall({
+        bookingId,
+        receiverId: targetId,
+        receiverType: targetType,
+        iceServers,
+        callerName,
+      });
+    } catch (error) {
+      setCallError(error?.message || "Unable to start the call.");
+    }
   };
 
   const modalTitle = useMemo(() => {
     if (callState === "incoming") return "Incoming call";
-    if (callState === "calling") return `Calling ${targetName}`;
-    if (callState === "active") return `Live call with ${targetName}`;
+    if (callState === "calling") return `Calling ${displayedContactName}`;
+    if (callState === "active") return `Live call with ${displayedContactName}`;
     if (callState === "ended") return "Call ended";
-    return `Call ${targetName}`;
-  }, [callState, targetName]);
+    return `Call ${displayedContactName}`;
+  }, [callState, displayedContactName]);
 
   const canAnswer = !!incomingCall?.offer && !!incomingCall?.iceServers?.length;
 
@@ -120,7 +156,9 @@ export function CallModal({ isOpen, onClose, socket, booking, currentUser, targe
               <Mic className="h-5 w-5 text-[#005823]" />
             </div>
             <div>
-              <p className="font-semibold text-gray-900">{targetName}</p>
+              <p className="font-semibold text-gray-900">
+                {displayedContactName}
+              </p>
               <p className="text-sm text-gray-500">
                 {callState === "idle" && "Ready to start a call"}
                 {callState === "calling" && "Ringing..."}
@@ -135,9 +173,9 @@ export function CallModal({ isOpen, onClose, socket, booking, currentUser, targe
             <button
               type="button"
               onClick={startCall}
-              disabled={!iceServers}
+              disabled={!iceServers?.length}
               className={`flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white ${
-                iceServers ? "bg-[#005823] hover:opacity-95" : "cursor-not-allowed bg-gray-300"
+                iceServers?.length ? "bg-[#005823] hover:opacity-95" : "cursor-not-allowed bg-gray-300"
               }`}
             >
               <Phone className="h-4 w-4" />
@@ -199,9 +237,24 @@ export function CallModal({ isOpen, onClose, socket, booking, currentUser, targe
             </button>
           )}
 
-          {!iceServers && callState === "idle" && (
-            <p className="text-xs text-gray-500">Loading call servers...</p>
+          {callError && (
+            <p role="alert" className="text-sm text-red-600">
+              {callError}
+            </p>
           )}
+
+          {callState === "idle" &&
+            (iceServerError ? (
+              <p role="alert" className="text-xs text-red-600">
+                {iceServerError}
+              </p>
+            ) : (
+              !iceServers?.length && (
+                <p role="status" className="text-xs text-gray-500">
+                  Loading call servers...
+                </p>
+              )
+            ))}
         </div>
       </div>
     </div>
