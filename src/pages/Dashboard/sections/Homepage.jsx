@@ -32,7 +32,6 @@ import { useEffect, useMemo, useState } from "react";
 import { getAuthenticatedProfile, mergeProfilePreservingActiveRole } from "../../../api/auth";
 import { getNearbyProviders } from "../../../api/provider";
 import { getNearbyProducts } from "../../../api/products";
-import { useMemo, useState } from "react";
 import {
   getCategoryDestination,
   useExploreCategories,
