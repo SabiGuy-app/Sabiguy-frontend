@@ -56,6 +56,9 @@ const Bookings = lazy(
 const ProductOrderHistoryPage = lazy(
   () => import("./pages/Dashboard/sections/ProductOrderHistoryPage"),
 );
+const ProductOrderDetailsPage = lazy(
+  () => import("./pages/Dashboard/sections/ProductOrderDetailsPage"),
+);
 const SavedProfile = lazy(
   () => import("./pages/Dashboard/sections/SavedProfile"),
 );
@@ -458,6 +461,10 @@ function App() {
                 <Route path="/dashboard" element={<DashboardHome />} />
                 <Route path="/bookings" element={<Bookings />} />
                 <Route path="/dashboard/orders" element={<ProductOrderHistoryPage />} />
+                <Route
+                  path="/dashboard/orders/:orderId"
+                  element={<ProductOrderDetailsPage />}
+                />
                 <Route path="/dashboard/saved" element={<SavedProfile />} />
                 <Route path="/dashboard/test" element={<NotificationTest />} />
                 <Route path="/dashboard/chat" element={<ChatPage />} />
@@ -504,6 +511,10 @@ function App() {
                 <Route
                   path="/dashboard/provider/orders"
                   element={<ProductOrdersPage />}
+                />
+                <Route
+                  path="/dashboard/provider/orders/:orderId"
+                  element={<ProductOrderDetailsPage mode="provider" />}
                 />
                 <Route path="/dashboard/activity" element={<ActivityPage />} />
 
@@ -601,6 +612,10 @@ n i input thr                  element={<AvailableProviders />}
                   <Route
                     path="/other-business-services/dashboard/orders"
                     element={<ProductOrdersPage business />}
+                  />
+                  <Route
+                    path="/other-business-services/dashboard/orders/:orderId"
+                    element={<ProductOrderDetailsPage mode="business" />}
                   />
                   <Route
                     path="/other-business-services/dashboard/settings"

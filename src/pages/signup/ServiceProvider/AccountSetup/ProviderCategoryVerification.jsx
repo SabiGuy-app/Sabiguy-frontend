@@ -4,7 +4,6 @@ import Button from "../components/Button";
 import InputField from "../components/InputField";
 import { IoIosArrowBack, IoIosAdd } from "react-icons/io";
 import { jobSections } from "./SkillsSection/SkillsSection";
-import AddService from "./SkillsSection/AddService";
 import { Pencil, Trash2 } from "lucide-react";
 import axios from "axios";
 import { Formik, ErrorMessage } from "formik";
@@ -17,9 +16,6 @@ import { LuUpload, LuFileCheck, LuX } from "react-icons/lu";
 export default function ProviderCategoryVerification({ category, onNext, onBack }) {
   const selectedJobTitle = category;
   const selectedService = "";
-  const [addService, setAddService] = useState(false);
-  const [services, setServices] = useState([]);
-  const [editingService, setEditingService] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -126,11 +122,7 @@ export default function ProviderCategoryVerification({ category, onNext, onBack 
                   pictures: workPictures.map((p) => p.url),
                 },
               ],
-              service: services.map((s) => ({
-                serviceName: s.name,
-                pricingModel: s.pricingModel,
-                price: s.price,
-              })),
+              service: [],
             }),
       };
       const response = await axios.post(
@@ -146,9 +138,9 @@ export default function ProviderCategoryVerification({ category, onNext, onBack 
       if (response.status === 200 || response.status === 201) {
         if (selectedJobTitle === "beauty_personal_care") {
           const serviceDetailsPayload = {
-            service: (values.beautyServices || []).map((serviceName) => ({
-              serviceName,
-            })),
+            service: (values.beautyServices || []).map((serviceName) =>
+              values.serviceDetails?.[serviceName] || { serviceName },
+            ),
             yearsOfExperience: Number(values.yearsOfExperience),
             availableDays: values.availableDays,
             businessHours: values.businessHours,
@@ -206,19 +198,6 @@ export default function ProviderCategoryVerification({ category, onNext, onBack 
     }
   };
 
-  const handleSaveService = (newService) => {
-    if (editingService) {
-      setServices((prev) =>
-        prev.map((service, index) =>
-          index === editingService.index ? newService : service,
-        ),
-      );
-      setEditingService(null);
-    } else {
-      setServices((prev) => [...prev, newService]);
-    }
-  };
-
   return (
     <AccountSetupLayout currentStep={2} alignTop>
       <div className="mt-4">
@@ -240,6 +219,8 @@ export default function ProviderCategoryVerification({ category, onNext, onBack 
           initialValues={{
             service: "",
             beautyServices: [],
+            customServices: [],
+            serviceDetails: {},
             isRegistered: null,
             title: selectedJobTitle,
             tagLine: "",
@@ -531,15 +512,6 @@ export default function ProviderCategoryVerification({ category, onNext, onBack 
                   </button>
                 </div>
 
-                <AddService
-                  isOpen={addService}
-                  onClose={() => {
-                    setAddService(false);
-                    setEditingService(null);
-                  }}
-                  onSave={handleSaveService}
-                  editingService={editingService}
-                />
               </form>
             );
           }}

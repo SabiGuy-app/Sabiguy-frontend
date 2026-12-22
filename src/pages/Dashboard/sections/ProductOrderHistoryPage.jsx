@@ -13,6 +13,7 @@ import {
   getProductOrderItems,
   unwrapProductOrders,
 } from "../../../utils/productOrders";
+import { useNavigate } from "react-router-dom";
 
 const orderStatuses = [
   "pending_payment",
@@ -23,6 +24,7 @@ const orderStatuses = [
   "delivered",
   "disputed",
   "completed",
+  "cancelled",
 ];
 
 const getOrderDate = (order) => {
@@ -33,6 +35,7 @@ const getOrderDate = (order) => {
 };
 
 export default function ProductOrderHistoryPage() {
+  const navigate = useNavigate();
   const [activeStatus, setActiveStatus] = useState("all");
   const [orders, setOrders] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -41,6 +44,14 @@ export default function ProductOrderHistoryPage() {
   const [disputeOrder, setDisputeOrder] = useState(null);
   const [disputingOrderId, setDisputingOrderId] = useState(null);
   const [disputeError, setDisputeError] = useState("");
+
+  const openOrderDetails = (order) => {
+    const orderId = order.id ?? order._id ?? order.orderNumber;
+    if (!orderId) return;
+    navigate(`/dashboard/orders/${encodeURIComponent(orderId)}`, {
+      state: { order },
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -174,7 +185,7 @@ export default function ProductOrderHistoryPage() {
           <p className="py-8 text-center text-sm text-gray-500">You have no orders for this status.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[930px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-gray-200 text-xs uppercase tracking-wide text-gray-500">
                   <th scope="col" className="px-3 py-3 font-medium">Order</th>
@@ -182,6 +193,7 @@ export default function ProductOrderHistoryPage() {
                   <th scope="col" className="px-3 py-3 font-medium">Date</th>
                   <th scope="col" className="px-3 py-3 font-medium">Total</th>
                   <th scope="col" className="px-3 py-3 font-medium">Status</th>
+                  <th scope="col" className="px-3 py-3 font-medium">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
@@ -263,6 +275,18 @@ export default function ProductOrderHistoryPage() {
                             )}
                           </div>
                         )}
+                      </td>
+                      <td className="px-3 py-4">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openOrderDetails(order);
+                          }}
+                          className="whitespace-nowrap rounded-lg border border-[#005823] px-3 py-2 text-sm font-medium text-[#005823] transition hover:bg-[#005823]/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#005823]"
+                        >
+                          View Details
+                        </button>
                       </td>
                     </tr>
                   );

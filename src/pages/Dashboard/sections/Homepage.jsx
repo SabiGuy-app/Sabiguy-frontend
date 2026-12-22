@@ -32,6 +32,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getAuthenticatedProfile, mergeProfilePreservingActiveRole } from "../../../api/auth";
 import { getNearbyProviders } from "../../../api/provider";
 import { getNearbyProducts } from "../../../api/products";
+import { useMemo, useState } from "react";
 import {
   getCategoryDestination,
   useExploreCategories,
@@ -44,18 +45,11 @@ import new5 from "/new5.png";
 import new6 from "/new6.png";
 import new7 from "/new7.png";
 import new8 from "/new8.png";
-import new9 from "/new9.png";
-import new10 from "/new16.png";
-import new11 from "/new11.png";
-import new12 from "/new12.png";
-import new13 from "/new13.png";
-import new14 from "/new14.png";
-import new15 from "/new15.png";
 import DashboardTour from "../../../components/tour/DashboardTour";
 import NotificationTest from "../../../services/testNotify";
 import AccountSetupCarousel from "../../../components/provider-dashboard/AccountSetupCarousel";
-import BuyerIdentityPrompt from "../../../components/identity/BuyerIdentityPrompt";
-import { isBuyerIdentityComplete } from "../../../utils/buyerKycStatus";
+import VerifyIdentityModal from "../../../components/provider-dashboard/VerifyIdentityModal";
+import { getProviderIdentityStatus } from "../../../utils/providerIdentityStatus";
 
 // Every service from /categories, each linking to its category page.
 // The category page then asks the backend which providers actually offer it.
@@ -192,15 +186,14 @@ export default function DashboardHome() {
   };
 
   const profile = user?.data || user?.user?.data || user?.user || user || {};
-  const identityComplete = isBuyerIdentityComplete(user);
-  const needsFaceCapture = profile.ninVerified === true && !identityComplete;
+  const identityStatus = getProviderIdentityStatus(profile);
   const setupCards = [
-    ...(!identityComplete
+    ...(identityStatus !== "complete"
       ? [
           {
             title: "Verify your identity",
             subtitle:
-              "Add your NIN and a face photo so customers know they can trust you.",
+              "Complete your profile with a photo and identity verification for safer, easier bookings.",
             action: "Verify now",
             icon: ShieldCheck,
             onClick: () => setShowIdentityModal(true),
@@ -250,28 +243,28 @@ export default function DashboardHome() {
       title: "Household Support",
       description: "Quick, dependable household assistance anytime.",
       image: new4,
-      // bgColor: "#0054AE80",
+      bgColor: "#0054AE80",
       destination: getCategoryDestination(findCategory("domestic")),
     },
     {
       title: "Towing & Roadside",
       description: "Fast help for breakdowns and emergencies",
       image: new5,
-      // bgColor: "#B100004D",
+      bgColor: "#B100004D",
       destination: getCategoryDestination(findCategory("automotive"), "Towing"),
     },
     {
       title: "Legal & Financial",
       description: "Expert guidance for legal and financial needs",
       image: new6,
-      // bgColor: "#4800D94D",
+      bgColor: "#4800D94D",
       comingSoon: true,
     },
     {
       title: "Plumbing",
       description: "Fast help for breakdowns and emergencies",
       image: new7,
-      // bgColor: "#BF4A0B4D",
+      bgColor: "#BF4A0B4D",
       destination: getCategoryDestination(
         findCategory("home-repair"),
         "Plumber",
@@ -283,80 +276,6 @@ export default function DashboardHome() {
       image: new8,
       bgColor: "#A30B4B4D",
       comingSoon: true,
-    },
-
-    {
-      title: "Carpentry",
-      description: "Expert woodwork tailored to your space and style.",
-      image: new9,
-      // bgColor: "#A30B4B4D",
-      destination: getCategoryDestination(
-        findCategory("home-repair"),
-        "Carpenter",
-      ),
-    },
-
-    {
-      title: "Barbing",
-      description: "Fresh cuts and clean fades to keep you looking sharp.",
-      image: new10,
-      // bgColor: "#A30B4B4D",
-      destination: getCategoryDestination(findCategory("beauty"), "Barbing"),
-    },
-
-    {
-      title: "Hair Dresser",
-      description: "Beautiful styles and expert hair care.",
-      image: new11,
-      // bgColor: "#A30B4B4D",
-      destination: getCategoryDestination(
-        findCategory("beauty"),
-        "Hair Dresser",
-      ),
-    },
-
-    {
-      title: "Fashion Designer",
-      description: "Custom designs and outfits tailored to your taste.",
-      image: new12,
-      // bgColor: "#A30B4B4D",
-      destination: getCategoryDestination(
-        findCategory("fashion"),
-        "Fashion Designer",
-      ),
-    },
-
-    {
-      title: "Makeup Artist",
-      description: "Flawless looks for every occasion.",
-      image: new13,
-      // bgColor: "#A30B4B4D",
-      destination: getCategoryDestination(
-        findCategory("beauty"),
-        "Makeup Artist",
-      ),
-    },
-
-    {
-      title: "Home Cleaning",
-      description: "Keep your space fresh, clean and tidy.",
-      image: new14,
-      // bgColor: "#A30B4B4D",
-      destination: getCategoryDestination(
-        findCategory("cleaning"),
-        "Home Cleaning",
-      ),
-    },
-
-    {
-      title: "Wash & Iron",
-      description: "Fresh, clean and neatly pressed clothes.",
-      image: new15,
-      // bgColor: "#A30B4B4D",
-      destination: getCategoryDestination(
-        findCategory("laundry"),
-        "Wash, Iron & Fold",
-      ),
     },
   ];
 
@@ -650,8 +569,9 @@ export default function DashboardHome() {
         </div>
       </div>
       {showIdentityModal && (
-        <BuyerIdentityPrompt
-          onCancel={() => setShowIdentityModal(false)}
+        <VerifyIdentityModal
+          accountType="buyer"
+          onClose={() => setShowIdentityModal(false)}
           onComplete={() => setShowIdentityModal(false)}
         />
       )}

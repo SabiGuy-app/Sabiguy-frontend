@@ -66,7 +66,7 @@ export default function IndividualServiceForm({ category, categoryLabel, service
               <ProviderServicesSection
                 values={values} handleChange={handleChange} handleBlur={handleBlur} setFieldValue={setFieldValue}
                 serviceNames={[...serviceOptions.map((item) => item.name), ...(values.customServices || [])]}
-                servicesField="selectedServices" allowCustomServices uploadFile={uploadFile}
+                servicesField="selectedServices" allowCustomServices workCategory={category} uploadFile={uploadFile}
                 onWorkUploadingChange={setUploadingPhotos} onRegistrationUploadingChange={setUploadingRegistration}
                 serviceLocationSection={
                   <ServiceLocationFields selectedLocations={values.servicePlace} toggleLocation={(location) => {

@@ -12,6 +12,7 @@ export function getProviderServiceInitialValues(category, serviceOptions) {
   return {
     selectedServices: services.filter((item) => selectedIds.includes(item.id)).map((item) => item.name),
     customServices: services.filter((item) => !serviceOptions.some((option) => option.name === item.name)).map((item) => item.name),
+    serviceDetails: {},
     experience: "",
     yearsOfExperience: "",
     availableDays: draft?.selectedDays || DAYS.slice(0, 6),
@@ -40,7 +41,7 @@ function timeTo24Hour(time) {
 
 export function buildProviderServiceDetails(values) {
   return {
-    service: values.selectedServices.map((serviceName) => ({ serviceName })),
+    service: values.selectedServices.map((serviceName) => values.serviceDetails?.[serviceName] || { serviceName }),
     yearsOfExperience: Number(values.yearsOfExperience),
     availableDays: values.availableDays.map((day) => DAY_NAMES[DAYS.indexOf(day)] || day),
     businessHours: { start: timeTo24Hour(values.businessHours.start), end: timeTo24Hour(values.businessHours.end) },
